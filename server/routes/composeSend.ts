@@ -1,3 +1,4 @@
+import { manualPayloadSchema } from '../lib/manualPayload'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
 import { supabase } from '../lib/supabase'
@@ -8,40 +9,24 @@ import { wrapWithEmailLayout } from '../../src/lib/templateEngine'
 const router = Router()
 
 router.post('/compose/send', async (req: Request, res: Response): Promise<void> => {
-  console.log('[composeSend] istek alındı, body keys:', Object.keys(req.body ?? {}))
 
   try {
-    const body = req.body as {
-      to?          : Array<{ email: string; name: string; type: string }>
-      cc?          : Array<{ email: string; name: string }>
-      subject?     : string
-      html_content?: string
-      sent_by?     : string
-    }
-
-    // ── Validasyon ──────────────────────────────────────
-    if (!body.to || body.to.length === 0) {
-      res.status(400).json({ success: false, error: 'En az bir alıcı gerekli' })
+    const parsed = manualPayloadSchema.safeParse(req.body)
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: 'Geçersiz mail içeriği veya alıcı sınırı' })
       return
     }
-    if (!body.subject || body.subject.trim() === '') {
-      res.status(400).json({ success: false, error: 'Konu boş olamaz' })
-      return
-    }
-    if (!body.html_content || body.html_content.trim() === '') {
-      res.status(400).json({ success: false, error: 'İçerik boş olamaz' })
-      return
-    }
+    const body = parsed.data
 
     // ── Settings ─────────────────────────────────────────
     let settings: Awaited<ReturnType<typeof loadEmailSettings>>
     try {
       settings = await loadEmailSettings(supabase)
-    } catch (err) {
-      console.error('[composeSend] settings hatası:', err)
+    } catch {
+      console.error('[composeSend] settings lookup failed')
       res.status(500).json({
         success: false,
-        error: 'Ayarlar yüklenemedi: ' + (err instanceof Error ? err.message : 'Bilinmeyen')
+        error: 'Ayarlar yüklenemedi'
       })
       return
     }
@@ -63,16 +48,16 @@ router.post('/compose/send', async (req: Request, res: Response): Promise<void> 
         html_content     : body.html_content,
         status           : 'pending',
         brevo_message_ids: [],
-        sent_by          : body.sent_by ?? null,
+        sent_by          : res.locals.operator.id,
       })
       .select()
       .single()
 
     if (insertError || !inserted) {
-      console.error('[composeSend] insert hatası:', insertError)
+      console.error('[composeSend] insert failed')
       res.status(500).json({
         success: false,
-        error: insertError?.message ?? 'DB kayıt hatası'
+        error: 'DB kayıt hatası'
       })
       return
     }
@@ -122,15 +107,15 @@ router.post('/compose/send', async (req: Request, res: Response): Promise<void> 
           success  : true,
           messageId: brevoResp.messageId
         })
-        console.log('[composeSend] gönderildi:', recipient.email)
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : 'Gönderilemedi'
+        
+      } catch {
+        const errMsg = 'Gönderilemedi'
         results.push({
           email  : recipient.email,
           success: false,
           error  : errMsg
         })
-        console.error('[composeSend] gönderim hatası:', recipient.email, errMsg)
+        console.error('[composeSend] delivery failed')
       }
     }
 
@@ -158,11 +143,11 @@ router.post('/compose/send', async (req: Request, res: Response): Promise<void> 
       results,
     })
 
-  } catch (err) {
-    console.error('[composeSend] beklenmeyen hata:', err)
+  } catch {
+    console.error('[composeSend] unexpected error')
     res.status(500).json({
       success     : false,
-      error       : err instanceof Error ? err.message : 'Sunucu hatası',
+      error       : 'Sunucu hatası',
       sent_count  : 0,
       failed_count: 0,
       results     : [],

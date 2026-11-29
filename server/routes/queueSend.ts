@@ -28,10 +28,10 @@ router.post('/queue/:id/send', async (req: Request, res: Response): Promise<void
     try {
       settings = await loadEmailSettings(supabase)
     } catch (err) {
-      console.error('[queueSend] settings hatası:', err)
+      console.error('[queueSend] settings lookup failed')
       res.status(500).json({
         success: false,
-        error: 'Ayarlar yüklenemedi: ' + (err instanceof Error ? err.message : 'Bilinmeyen')
+        error: 'Ayarlar yüklenemedi'
       })
       return
     }
@@ -49,7 +49,7 @@ router.post('/queue/:id/send', async (req: Request, res: Response): Promise<void
       .single()
 
     if (fetchError || !queueItem) {
-      console.error('[queueSend] item getirme hatası:', fetchError)
+      console.error('[queueSend] queue lookup failed')
       res.status(404).json({
         success: false,
         error: fetchError?.message ?? 'Mail kuyruk item bulunamadı'
@@ -78,7 +78,7 @@ router.post('/queue/:id/send', async (req: Request, res: Response): Promise<void
       .single()
 
     if (templateError || !templateData) {
-      console.error('[queueSend] template hatası:', templateError)
+      console.error('[queueSend] template lookup failed')
       const errMsg = `Template bulunamadı: '${item.template_code}'`
 
       // Status'u failed olarak güncelle
@@ -128,7 +128,7 @@ router.post('/queue/:id/send', async (req: Request, res: Response): Promise<void
       brevoMessageId = brevoResp.messageId
       console.log(`[queueSend] ID:${queueId} Brevo'ya gönderildi, messageId: ${brevoMessageId}`)
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : 'Brevo ya gönderilemedi'
+      const errMsg = 'Brevo ya gönderilemedi'
       console.error(`[queueSend] ID:${queueId} gönderim hatası:`, errMsg)
 
       // Hata durumunu kaydet
@@ -164,10 +164,10 @@ router.post('/queue/:id/send', async (req: Request, res: Response): Promise<void
       .eq('id', queueId)
 
     if (updateError) {
-      console.error('[queueSend] güncelleme hatası:', updateError)
+      console.error('[queueSend] status update failed')
       res.status(500).json({
         success: false,
-        error: 'Durum güncellenemedi: ' + updateError.message
+        error: 'Durum güncellenemedi'
       })
       return
     }
@@ -183,10 +183,10 @@ router.post('/queue/:id/send', async (req: Request, res: Response): Promise<void
     })
 
   } catch (err) {
-    console.error('[queueSend] beklenmeyen hata:', err)
+    console.error('[queueSend] unexpected error')
     res.status(500).json({
       success: false,
-      error: err instanceof Error ? err.message : 'Sunucu hatası'
+      error: 'Sunucu hatası'
     })
   }
 })

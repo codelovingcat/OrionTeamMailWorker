@@ -1,8 +1,8 @@
+import { manualPayloadSchema } from '../lib/manualPayload'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
 import { supabase } from '../lib/supabase'
 import { loadEmailSettings } from '../lib/settingsLoader'
-import type { Recipient } from '../../src/lib/types'
 
 const router = Router()
 
@@ -16,25 +16,12 @@ const MANUAL_TEMPLATE_CODE = 'manual_compose'
  */
 router.post('/queue/enqueue-manual', async (req: Request, res: Response): Promise<void> => {
   try {
-    const body = req.body as {
-      to?: Recipient[]
-      cc?: Array<{ email: string; name: string }>
-      subject?: string
-      html_content?: string
-    }
-
-    if (!body.to || body.to.length === 0) {
-      res.status(400).json({ success: false, error: 'En az bir alıcı gerekli' })
+    const parsed = manualPayloadSchema.safeParse(req.body)
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: 'Geçersiz mail içeriği veya alıcı sınırı' })
       return
     }
-    if (!body.subject || body.subject.trim() === '') {
-      res.status(400).json({ success: false, error: 'Konu boş olamaz' })
-      return
-    }
-    if (!body.html_content || body.html_content.trim() === '') {
-      res.status(400).json({ success: false, error: 'İçerik boş olamaz' })
-      return
-    }
+    const body = parsed.data
 
     // Settings
     const settings = await loadEmailSettings(supabase)
@@ -79,7 +66,7 @@ router.post('/queue/enqueue-manual', async (req: Request, res: Response): Promis
       .select('id')
 
     if (insertErr) {
-      res.status(500).json({ success: false, error: insertErr.message })
+      res.status(500).json({ success: false, error: 'DB kayıt hatası' })
       return
     }
 
@@ -88,10 +75,10 @@ router.post('/queue/enqueue-manual', async (req: Request, res: Response): Promis
       message: 'Mail kuyruga eklendi',
       queue_ids: (inserted ?? []).map((r: any) => r.id),
     })
-  } catch (err) {
+  } catch {
     res.status(500).json({
       success: false,
-      error: err instanceof Error ? err.message : 'Sunucu hatası',
+      error: 'Sunucu hatası',
     })
   }
 })
