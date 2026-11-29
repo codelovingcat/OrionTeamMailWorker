@@ -14,6 +14,7 @@ import type { ErrorRequestHandler } from 'express'
 import { processEmailQueue } from './lib/queueWorker'
 import { requireCronSecret } from './lib/cronAuthorization'
 import { createDashboardRouter } from './routes/dashboard'
+import { createHealthRouter, createReadinessProbe, createSchedulerMonitor, schedulerConfigValid, schedulerMode, QUEUE_INTERVAL_MS } from './lib/readiness'
 
 
 
@@ -29,16 +30,19 @@ app.use(cors({ origin: true, credentials: false }))
 
 
 // ── Health check ────────────────────────────────
-app.get('/health', (_req, res) => {
-  res.status(200).json({ ok: true })
-})
+const ready = createReadinessProbe(supabase)
+const mode = schedulerMode(process.env)
+const configValid = () => schedulerConfigValid(process.env)
+const scheduler = createSchedulerMonitor(processEmailQueue, () => configValid() && mode !== 'disabled' ? ready() : Promise.resolve(false))
+app.use(createHealthRouter(ready, configValid))
 
 // ── API Routes ──────────────────────────────────
 // GET is scheduler-only; POST is operator-only via the normal API middleware.
 app.head('/api/process-queue', (_req, res) => { res.status(405).end() })
 app.get('/api/process-queue', requireCronSecret(() => process.env.CRON_SECRET), async (_req, res) => {
   res.set('Cache-Control', 'no-store')
-  const result = await processEmailQueue()
+  if (mode !== 'external' || !configValid()) { res.status(503).json({success:false,error:'External scheduler disabled'}); return }
+  const result = await scheduler.tick('external')
   res.status(result.success ? 200 : 503).json(result)
 })
 app.use('/api', requireMailOperator(async token => {
@@ -53,6 +57,7 @@ app.use('/api', (_req,res,next)=>{res.set('Cache-Control','no-store');next()})
 app.use('/api', express.json({ limit: '512kb' }))
 app.use('/api', createDashboardRouter(supabase))
 app.get('/api/session', (_req, res) => res.json({ role: res.locals.operator.role }))
+app.get('/api/scheduler/status', (_req,res)=>res.json(scheduler.status(mode)))
 const sendLimit = mailSendRateLimit()
 app.post('/api/process-queue', sendLimit, async (_req, res) => {
   const result = await processEmailQueue()
@@ -93,10 +98,11 @@ app.use((_req, res) => {
 app.listen(port, '0.0.0.0', () => {
   console.log(`[server] http://localhost:${port}`)
   // Opt-in on the always-on Express host. Do not enable alongside an external cron.
-  if (process.env.QUEUE_CRON_ENABLED === 'true') {
-    setInterval(() => { void processEmailQueue() }, 5 * 60_000).unref()
-    console.log('[queue] internal scheduler enabled (5 minutes)')
-  }
+  if (!configValid()) console.error('[scheduler] invalid configuration; scheduling disabled')
+  else if (mode === 'internal') {
+    setInterval(() => { void scheduler.tick('internal') }, QUEUE_INTERVAL_MS).unref()
+    console.info('[scheduler] internal scheduler enabled (5 minutes)')
+  } else console.info('[scheduler]', mode)
 })
 
 
