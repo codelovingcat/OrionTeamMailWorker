@@ -3,11 +3,15 @@ import { supabase } from './supabase'
 import { loadEmailSettings } from './settingsLoader'
 import { sendEmail } from './brevo'
 import { createQueueProcessor, type QueueStore } from './queueProcessor'
+import { retryDelayMs } from './deliveryState'
 import type { EmailQueueItem, EmailTemplate } from '../../src/lib/types'
 
 const store: QueueStore = {
   settings: () => loadEmailSettings(supabase),
   async candidates(limit, retryLimit, id) {
+    const exhausted = await supabase.from('email_queue').update({status:'failed',error_message:'Retry limit exhausted',updated_at:new Date().toISOString()}).eq('status','pending').is('delivery_claim_token',null).gte('attempt_count',retryLimit)
+    if(exhausted.error) throw Error('Exhausted job transition failed')
+    if(limit===0) return []
     let query = supabase.from('email_queue').select('*')
       .eq('status', 'pending').is('delivery_claim_token', null)
       .lte('next_attempt_at', new Date().toISOString()).lt('attempt_count', retryLimit)
@@ -33,7 +37,7 @@ const store: QueueStore = {
     const now = new Date().toISOString()
     const { data, error } = await supabase.from('email_queue').update({
       delivery_claim_token: randomUUID(), delivery_claimed_at: now,
-      attempt_count: item.attempt_count + 1, last_attempt_at: now, updated_at: now,
+      attempt_count: item.attempt_count + 1, last_attempt_at: now, updated_at: now, error_message: null,
     }).eq('id', item.id).eq('status', 'pending').is('delivery_claim_token', null)
       .eq('attempt_count', item.attempt_count).lt('attempt_count', retryLimit)
       .lte('next_attempt_at', now).select('*').maybeSingle()
@@ -54,7 +58,7 @@ const store: QueueStore = {
       update.delivery_claimed_at = null
       update.status = outcome === 'retry' ? 'pending' : outcome
     }
-    if (outcome === 'retry') update.next_attempt_at = new Date(now.getTime() + Math.min(3600, 60 * 2 ** Math.min(10, job.attempt_count - 1)) * 1000).toISOString()
+    if (outcome === 'retry') update.next_attempt_at = new Date(now.getTime() + retryDelayMs(job.attempt_count)).toISOString()
     if (outcome === 'sent') {
       update.sent_at = now.toISOString()
       update.brevo_message_id = messageId

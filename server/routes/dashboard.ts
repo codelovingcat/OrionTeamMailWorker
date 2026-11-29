@@ -2,12 +2,13 @@ import { Router, type Response } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import type { RecipientSearchResult } from '../../src/lib/types'
+import { deliveryState, safeDeliveryReason, REVIEW_AFTER_MS } from '../lib/deliveryState'
 
 const publicKeys = ['sender_email', 'sender_name', 'sender_logo_url', 'sender_website', 'sender_address', 'daily_limit', 'retry_limit', 'enabled'] as const
 const pagination = z.object({
   page: z.string().regex(/^\d{1,5}$/).transform(Number).pipe(z.number().int().min(1).max(10000)).optional().transform(v => v ?? 1),
   limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().int().min(1).max(100)).optional().transform(v => v ?? 20),
-  status: z.enum(['all', 'pending', 'sent', 'failed']).default('all'),
+  status: z.enum(['all', 'pending', 'sent', 'failed','review']).default('all'),
 })
 const webUrl = z.string().max(2048).refine(v => {
   if (!v) return true
@@ -91,19 +92,27 @@ export function createDashboardRouter(db: SupabaseClient) {
     if (!parsed.success) return invalid(res)
     const { page, limit, status } = parsed.data
     try {
-      let query = db.from('email_queue').select('id,recipient_email,recipient_name,template_code,priority,status,attempt_count,created_at,sent_at,error_message', { count:'exact' })
-      if (status !== 'all') query = query.eq('status',status)
+      let query = db.from('email_queue').select('id,recipient_email,recipient_name,template_code,priority,status,attempt_count,created_at,sent_at,error_message,delivery_claimed_at,next_attempt_at,last_attempt_at,brevo_message_id', { count:'exact' })
+      if (status === 'review') query = query.eq('status','pending').not('delivery_claimed_at','is',null).or('error_message.not.is.null,delivery_claimed_at.lte.'+new Date(Date.now()-REVIEW_AFTER_MS).toISOString())
+      else if (status !== 'all') query = query.eq('status',status)
       const { data, count, error } = await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*limit,page*limit-1)
       if (error || count === null) return unavailable(res)
-      res.json({ success:true, data:(data ?? []).map(row => ({ ...row, error_message:safeError(row.error_message) })), total:count,page,limit })
+      res.json({ success:true, data:(data ?? []).map(row => ({ ...row, delivery_state:deliveryState(row), error_message:safeDeliveryReason(row.error_message) })), total:count,page,limit })
     } catch { unavailable(res) }
+  })
+  router.get('/delivery-review', async (_req,res)=>{
+    try{
+      const {data,error}=await db.from('manual_mail_requests').select('operation,state,created_at,updated_at,progress').neq('state','completed').order('updated_at',{ascending:false}).limit(100)
+      if(error)return unavailable(res)
+      res.json({success:true,data:(data??[]).map(row=>({operation:row.operation,state:row.state==='review'||Date.now()-Date.parse(row.updated_at)>=REVIEW_AFTER_MS?'review':'processing',created_at:row.created_at,updated_at:row.updated_at,progress:Array.isArray(row.progress)?row.progress.map(p=>({index:p.index,state:p.state,code:p.code,messageId:p.messageId})):[]}))})
+    }catch{unavailable(res)}
   })
   router.get('/logs', async (_req, res) => {
     try {
       const { data,error } = await db.from('email_send_logs').select('id,queue_id,recipient_email,template_code,event_type,event_data,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(50)
       if (error) return unavailable(res)
       res.json({ success:true, data:(data ?? []).map(({event_data,...row}) => ({
-        ...row, event_data: { ...(row.event_type === 'failed' ? {error:safeError(event_data?.error ?? true)} : {}), ...(typeof event_data?.attempt === 'number' ? {attempt:event_data.attempt} : {}) },
+        ...row, event_data: { ...(row.event_type === 'failed' ? {error:safeDeliveryReason(event_data?.error) ?? safeError(true)} : {}), ...(typeof event_data?.attempt === 'number' ? {attempt:event_data.attempt} : {}) },
       })) })
     } catch { unavailable(res) }
   })

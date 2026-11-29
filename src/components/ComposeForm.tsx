@@ -3,7 +3,7 @@ import { apiFetch } from '../lib/apiFetch'
 
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { dashboardApi } from '../lib/dashboardApi'
 import type { Recipient, SendResult, EmailTemplate } from '../lib/types'
 import RecipientInput from './RecipientInput'
@@ -61,7 +61,20 @@ function SendResultPanel({ result }: { result: SendResult }) {
   )
 }
 
+async function draftKey(payload:string):Promise<string>{
+  // Persist only a digest and UUID across reloads; never store mail content.
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload)))).map(x=>x.toString(16).padStart(2,'0')).join('')
+  const slot='mail-request:'+digest
+  const existing=sessionStorage.getItem(slot)
+  if(existing)return existing
+  const key=crypto.randomUUID();sessionStorage.setItem(slot,key);return key
+}
+async function retireDraft(payload:string){
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload)))).map(x=>x.toString(16).padStart(2,'0')).join('')
+  sessionStorage.removeItem('mail-request:'+digest)
+}
 export default function ComposeForm() {
+  const inFlight=useRef(false)
   const [toRecipients, setToRecipients] = useState<Recipient[]>([])
   const [ccRecipients, setCcRecipients] = useState<Recipient[]>([])
   const [showCC, setShowCC] = useState<boolean>(false)
@@ -139,7 +152,8 @@ export default function ComposeForm() {
 
 
   const handleEnqueue = async () => {
-    if (!canSend) return
+    if (!canSend || inFlight.current) return
+    inFlight.current=true
 
     setIsSending(true)
     setError(null)
@@ -157,15 +171,10 @@ export default function ComposeForm() {
         ? ccRecipients.map((r) => ({ email: r.email, name: r.name }))
         : []
 
+      const payload = JSON.stringify({to:toPayload,cc:ccPayload,subject:subject.trim(),html_content:htmlContent})
+      const key = await draftKey(payload)
       const resp = await apiFetch('/api/queue/enqueue-manual', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: toPayload,
-          cc: ccPayload,
-          subject: subject.trim(),
-          html_content: htmlContent,
-        }),
+        method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:payload,
       })
 
       const text = await resp.text()
@@ -182,17 +191,20 @@ export default function ComposeForm() {
         throw new Error(data.error ?? `HTTP ${resp.status}`)
       }
 
-      setEnqueueResult(data.message ?? 'Mail kuyruga eklendi')
+      await retireDraft(payload)
       handleClear()
+      setEnqueueResult(data.message ?? 'Mail kuyruga eklendi')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kuyruğa ekleme hatası')
     } finally {
+      inFlight.current=false
       setIsSending(false)
     }
   }
 
   const handleSend = async () => {
-    if (!canSend) return
+    if (!canSend || inFlight.current) return
+    inFlight.current=true
 
     setEnqueueResult(null)
 
@@ -215,15 +227,10 @@ export default function ComposeForm() {
         ? ccRecipients.map((r) => ({ email: r.email, name: r.name }))
         : []
 
+      const payload = JSON.stringify({to:toPayload,cc:ccPayload,subject:subject.trim(),html_content:htmlContent})
+      const key = await draftKey(payload)
       const resp = await apiFetch('/api/compose/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: toPayload,
-          cc: ccPayload,
-          subject: subject.trim(),
-          html_content: htmlContent,
-        }),
+        method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:payload,
       })
 
       // ✅ Güvenli parse — boş response'a karşı koruma
@@ -244,11 +251,13 @@ export default function ComposeForm() {
         throw new Error(data.error ?? `HTTP ${resp.status}`)
       }
 
+      // A partial result remains bound to its original key; no blind retry.
+      if(data.success){await retireDraft(payload);handleClear()}
       setSendResult(data)
-      handleClear()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gönderim hatası')
     } finally {
+      inFlight.current=false
       setIsSending(false)
     }
   }
