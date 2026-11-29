@@ -184,7 +184,7 @@ export default function ComposeForm() {
       try {
         data = JSON.parse(text)
       } catch {
-        throw new Error(`Yanıt işlenemedi: ${text.slice(0, 200)}`)
+        throw new Error('Sunucu yanıtı işlenemedi; aynı taslağı tekrar kontrol edin.')
       }
 
       if (!resp.ok || !data.success) {
@@ -244,7 +244,7 @@ export default function ComposeForm() {
       try {
         data = JSON.parse(text) as SendResult & { error?: string }
       } catch {
-        throw new Error(`Yanıt işlenemedi: ${text.slice(0, 200)}`)
+        throw new Error('Sunucu yanıtı işlenemedi; aynı taslağı tekrar kontrol edin.')
       }
 
       if (!resp.ok) {

@@ -198,6 +198,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
     { key: 'pending', label: '⏳ Bekleyen', color: 'text-yellow-300' },
     { key: 'sent', label: '✅ Gönderilen', color: 'text-emerald-300' },
     { key: 'failed', label: '❌ Başarısız', color: 'text-red-300' },
+    { key: 'review', label: 'İnceleme', color: 'text-amber-300' },
   ]
 
   return (
@@ -350,6 +351,8 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                       item.attempt_count > 0 ? 'text-orange-400' : 'text-gray-500'
                     }`}>
                       {item.attempt_count}
+                      {item.last_attempt_at && <span className="block text-xs text-gray-400">{formatDate(item.last_attempt_at)}</span>}
+                      {item.brevo_message_id && <span className="block max-w-36 truncate text-xs" title={item.brevo_message_id}>ID: {item.brevo_message_id}</span>}
                       {item.delivery_state === 'review' && <span className="block text-amber-400 text-xs">İnceleme gerekli</span>}
                       {item.delivery_state === 'processing' && <span className="block text-blue-400 text-xs">İşleniyor</span>}
                       {item.delivery_state === 'retry_wait' && <span className="block text-gray-400 text-xs">Retry: {formatDate(item.next_attempt_at ?? null)}</span>}
@@ -396,9 +399,8 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                         <Eye className="w-4 h-4" />
                       </button>
                       <button
-                        disabled={!!item.delivery_claimed_at}
                         onClick={() => setDeleteConfirmId(item.id)}
-                        disabled={deleting}
+                        disabled={deleting || !!item.delivery_claimed_at}
                         className="p-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Sil"
                       >

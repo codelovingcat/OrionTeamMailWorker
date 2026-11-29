@@ -18,6 +18,6 @@ export function safeDeliveryReason(value:unknown){
     'Retry limit exhausted':'Maksimum deneme sayısı doldu.',
   }
   if(/^Provider rejected delivery \(HTTP 4\d\d\)$/.test(value))return 'Sağlayıcı gönderimi reddetti (HTTP '+value.slice(-4,-1)+').'
-  return reasons[value]??'Gönderim hatası; sunucu kayıtlarını inceleyin.'
+  return Object.prototype.hasOwnProperty.call(reasons,value)?reasons[value]:'Gönderim hatası; sunucu kayıtlarını inceleyin.'
 }
 export function retryDelayMs(attempt:number){return Math.min(3600,60*2**Math.min(10,Math.max(0,attempt-1)))*1000}

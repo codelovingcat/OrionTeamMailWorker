@@ -61,7 +61,7 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
     } catch (err) {
       // A timeout/network error or 5xx may occur after provider acceptance.
       // Keep the claim for reconciliation instead of blindly resending.
-      if (!(err instanceof BrevoError) || err.statusCode === 0 || err.statusCode === 408 || err.statusCode >= 500) {
+      if (!(err instanceof BrevoError) || err.statusCode < 400 || err.statusCode === 408 || err.statusCode >= 500) {
         return settle(job, 'uncertain', 'Provider outcome unknown; review required')
       }
       if (err.statusCode === 429 && job.attempt_count < settings.retry_limit) {

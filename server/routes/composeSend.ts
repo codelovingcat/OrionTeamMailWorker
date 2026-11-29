@@ -19,21 +19,21 @@ router.post('/compose/send',async(req,res)=>{
     }).select('id').single()
     if(error||!inserted) throw Error('History reservation failed')
     const results:Array<{email:string;success:boolean;messageId?:string;error?:string;uncertain?:boolean}>=[]
-    const progress:Array<{index:number;state:string;messageId?:string;code?:string}>=[]
+    const progress:Array<{index:number;state:string;messageId?:string;code?:string;historyId:number}>=[]
     const wrapped=wrapWithEmailLayout(body.html_content,settings)
     for(const [index,recipient] of body.to.entries()){
-      progress.push({index,state:'in_flight'})
+      progress.push({index,state:'in_flight',historyId:inserted.id})
       await checkpoint(progress)
       try{
         const result=await sendEmail({sender:{name:settings.sender_name,email:settings.sender_email},to:[{email:recipient.email,name:recipient.name}],cc:body.cc.length?body.cc:undefined,subject:body.subject,htmlContent:wrapped},settings.brevo_api_key)
         if(!result.messageId) throw Error('Missing confirmation')
         results.push({email:recipient.email,success:true,messageId:result.messageId})
-        progress[index]={index,state:'sent',messageId:result.messageId}
+        progress[index]={index,state:'sent',messageId:result.messageId,historyId:inserted.id}
       }catch(err){
         const rejected=err instanceof BrevoError && err.statusCode>=400 && err.statusCode<500 && err.statusCode!==408
         const code=rejected?'PROVIDER_REJECTED':'PROVIDER_OUTCOME_UNKNOWN'
         results.push({email:recipient.email,success:false,error:code,uncertain:!rejected})
-        progress[index]={index,state:rejected?'failed':'review',code}
+        progress[index]={index,state:rejected?'failed':'review',code,historyId:inserted.id}
       }
       await checkpoint(progress)
       // Persist known message IDs after each recipient; never send the same request again.

@@ -37,6 +37,7 @@ const store: QueueStore = {
     const now = new Date().toISOString()
     const { data, error } = await supabase.from('email_queue').update({
       delivery_claim_token: randomUUID(), delivery_claimed_at: now,
+      idempotency_key: (item as EmailQueueItem & {idempotency_key?:string|null}).idempotency_key ?? 'queue-row:'+item.id,
       attempt_count: item.attempt_count + 1, last_attempt_at: now, updated_at: now, error_message: null,
     }).eq('id', item.id).eq('status', 'pending').is('delivery_claim_token', null)
       .eq('attempt_count', item.attempt_count).lt('attempt_count', retryLimit)

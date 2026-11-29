@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import type { RecipientSearchResult } from '../../src/lib/types'
 import { deliveryState, safeDeliveryReason, REVIEW_AFTER_MS } from '../lib/deliveryState'
+import { payloadHash } from '../lib/manualIdempotency'
 
 const publicKeys = ['sender_email', 'sender_name', 'sender_logo_url', 'sender_website', 'sender_address', 'daily_limit', 'retry_limit', 'enabled'] as const
 const pagination = z.object({
@@ -102,9 +103,9 @@ export function createDashboardRouter(db: SupabaseClient) {
   })
   router.get('/delivery-review', async (_req,res)=>{
     try{
-      const {data,error}=await db.from('manual_mail_requests').select('operation,state,created_at,updated_at,progress').neq('state','completed').order('updated_at',{ascending:false}).limit(100)
+      const {data,error}=await db.from('manual_mail_requests').select('operator_id,request_key,operation,state,created_at,updated_at,progress').neq('state','completed').order('updated_at',{ascending:false}).limit(100)
       if(error)return unavailable(res)
-      res.json({success:true,data:(data??[]).map(row=>({operation:row.operation,state:row.state==='review'||Date.now()-Date.parse(row.updated_at)>=REVIEW_AFTER_MS?'review':'processing',created_at:row.created_at,updated_at:row.updated_at,progress:Array.isArray(row.progress)?row.progress.map(p=>({index:p.index,state:p.state,code:p.code,messageId:p.messageId})):[]}))})
+      res.json({success:true,data:(data??[]).map(row=>({reference:payloadHash([row.operator_id,row.request_key]).slice(0,16),operation:row.operation,state:row.state==='review'||Date.now()-Date.parse(row.updated_at)>=REVIEW_AFTER_MS?'review':'processing',created_at:row.created_at,updated_at:row.updated_at,progress:Array.isArray(row.progress)?row.progress.map(p=>({index:p.index,state:['in_flight','sent','failed','review'].includes(p.state)?p.state:'review',code:['PROVIDER_REJECTED','PROVIDER_OUTCOME_UNKNOWN'].includes(p.code)?p.code:undefined,messageId:typeof p.messageId==='string'?p.messageId:undefined,historyId:Number.isSafeInteger(p.historyId)?p.historyId:undefined})):[]}))})
     }catch{unavailable(res)}
   })
   router.get('/logs', async (_req, res) => {

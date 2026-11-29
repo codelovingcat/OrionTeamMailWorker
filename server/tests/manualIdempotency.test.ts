@@ -43,3 +43,10 @@ test('review deadline is not a retry; backoff bounded and error strings sanitize
  assert.equal(retryDelayMs(1),60000);assert.equal(retryDelayMs(2),120000);assert.equal(retryDelayMs(50),3600000)
  assert.notEqual(safeDeliveryReason('secret-value'),'secret-value')
 })
+
+test('review outcome remains locked even when a provider reply exists',async()=>{
+ const {store,id}=fixture();let calls=0
+ const action=async()=>{calls++;return{status:200,body:{success:false},review:true}}
+ assert.equal((await executeOnce(store,id,action)).status,409)
+ assert.equal((await executeOnce(store,id,action)).status,409);assert.equal(calls,1)
+})
