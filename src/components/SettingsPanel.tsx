@@ -17,7 +17,6 @@ export default function SettingsPanel() {
   const [values,setValues] = useState<Record<string,string>>({})
   const [configured,setConfigured] = useState(false)
   const [canEdit,setCanEdit] = useState(false)
-  const [secret,setSecret] = useState('')
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState<string|null>(null)
   const [error,setError] = useState('')
@@ -35,8 +34,7 @@ export default function SettingsPanel() {
     setSaving(key);setError('');setNotice('')
     try {
       await dashboardApi('/api/settings/'+encodeURIComponent(key),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})})
-      if(key==='brevo_api_key') {setSecret('');setConfigured(true)}
-      else setValues(v=>({...v,[key]:value}))
+      setValues(v=>({...v,[key]:value}))
       setNotice('Ayar kaydedildi.')
     } catch(err) {setError(err instanceof Error ? err.message : 'Ayar kaydedilemedi')}
     finally {setSaving(null)}
@@ -49,11 +47,7 @@ export default function SettingsPanel() {
     {notice && <p role="status" className="text-emerald-400">{notice}</p>}
     <div className="space-y-2">
       <label className="block text-sm">Brevo API anahtarı — {configured?'Tanımlı':'Tanımlı değil'}</label>
-      <p className="text-xs text-gray-400">Mevcut anahtar hiçbir zaman gösterilmez.</p>
-      {canEdit && <div className="flex gap-2">
-        <input aria-label="Yeni Brevo API anahtarı" type="password" autoComplete="new-password" value={secret} onChange={e=>setSecret(e.target.value)} placeholder="Yeni anahtar" className="flex-1 bg-gray-900 rounded-xl p-2"/>
-        <button disabled={!!saving||!secret.trim()} onClick={()=>void save('brevo_api_key',secret)} className="bg-indigo-600 rounded-xl p-2 disabled:opacity-50"><Save size={18}/></button>
-      </div>}
+      <p className="text-xs text-gray-400">Anahtar yalnızca yetkili sunucu/veritabanı yönetimi üzerinden değiştirilir; dashboard üzerinden okunamaz veya değiştirilemez.</p>
     </div>
     {fields.map(([key,label,type])=><div key={key} className="space-y-1">
       <label className="block text-sm">{label}</label>

@@ -5,8 +5,8 @@ import type { RecipientSearchResult } from '../../src/lib/types'
 
 const publicKeys = ['sender_email', 'sender_name', 'sender_logo_url', 'sender_website', 'sender_address', 'daily_limit', 'retry_limit', 'enabled'] as const
 const pagination = z.object({
-  page: z.coerce.number().int().min(1).max(10000).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  page: z.string().regex(/^\d{1,5}$/).transform(Number).pipe(z.number().int().min(1).max(10000)).optional().transform(v => v ?? 1),
+  limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().int().min(1).max(100)).optional().transform(v => v ?? 20),
   status: z.enum(['all', 'pending', 'sent', 'failed']).default('all'),
 })
 const webUrl = z.string().max(2048).refine(v => {
@@ -23,7 +23,6 @@ const settingsValidators = {
   daily_limit: z.string().regex(/^\d{1,6}$/),
   retry_limit: z.string().regex(/^(?:[1-9]|10)$/),
   enabled: z.enum(['true', 'false']),
-  brevo_api_key: z.string().trim().min(20).max(512).regex(/^[A-Za-z0-9_-]+$/),
 }
 function fail(res: Response, status: number, code: string, error: string) {
   res.status(status).json({ success: false, code, error })
@@ -58,7 +57,8 @@ export function createDashboardRouter(db: SupabaseClient) {
     const key = req.params.key
     if (!Object.prototype.hasOwnProperty.call(settingsValidators, key)) return invalid(res)
     const schema = settingsValidators[key as keyof typeof settingsValidators]
-    const parsed = schema.safeParse(req.body?.value)
+    if (typeof req.body?.value !== 'string' || /[\x00-\x1f\x7f]/.test(req.body.value)) return invalid(res)
+    const parsed = schema.safeParse(req.body.value)
     if (!parsed.success) return invalid(res)
     try {
       const { error } = await db.from('email_settings').upsert({ setting_key: key, setting_value: parsed.data, updated_at: new Date().toISOString() }, { onConflict: 'setting_key' })
@@ -120,8 +120,8 @@ export function createDashboardRouter(db: SupabaseClient) {
       const members = [...new Map([...(mn.data??[]),...(me.data??[])].map(m=>[m.id,m])).values()].slice(0,5)
       const speakers = [...new Map([...(sn.data??[]),...(se.data??[])].map(s=>[s.id,s])).values()].slice(0,5)
       const data: RecipientSearchResult[] = [
-        ...members.map(m=>({id:String(m.id),name:m.name,email:m.email,type:'member' as const,subtitle:m.job_title??'',avatar:m.avatar??null})),
-        ...speakers.map(s=>({id:String(s.id),name:s.full_name,email:s.email,type:'speaker' as const,subtitle:[s.title,s.company].filter(Boolean).join(' · '),avatar:s.image_url??null})),
+        ...members.filter(m=>typeof m.email==='string' && m.email.trim()).map(m=>({id:String(m.id),name:m.name,email:m.email,type:'member' as const,subtitle:m.job_title??'',avatar:m.avatar??null})),
+        ...speakers.filter(s=>typeof s.email==='string' && s.email.trim()).map(s=>({id:String(s.id),name:s.full_name,email:s.email,type:'speaker' as const,subtitle:[s.title,s.company].filter(Boolean).join(' · '),avatar:s.image_url??null})),
       ]
       res.json({success:true,data})
     } catch { unavailable(res) }
