@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/apiFetch'
 // MailHistoryTable — gönderim geçmişi tablosu
 
 'use client'
@@ -67,7 +68,7 @@ export default function MailHistoryTable() {
   const handleDeleteMail = async (id: number) => {
     setDeleting(true)
     try {
-      const response = await fetch(`/api/compose-history/${id}`, {
+      const response = await apiFetch(`/api/compose-history/${id}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

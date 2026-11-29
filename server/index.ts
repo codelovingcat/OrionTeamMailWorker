@@ -8,6 +8,9 @@ import { queueEnqueueManualRouter } from './routes/queueEnqueueManual'
 import { composeHistoryRouter } from './routes/composeHistory'
 import { templatesRouter } from './routes/templates'
 import { queueDetailRouter } from './routes/queueDetail'
+import { supabase } from './lib/supabase'
+import { requireMailOperator, mailSendRateLimit } from './lib/mailAuthorization'
+import type { ErrorRequestHandler } from 'express'
 
 
 
@@ -20,8 +23,7 @@ const port = Number(process.env.PORT ?? 3000)
 
 // ── Middleware ──────────────────────────────────
 app.use(cors({ origin: true, credentials: false }))
-app.use(express.json({ limit: '10mb' }))
-app.use(express.urlencoded({ extended: true }))
+
 
 // ── Health check ────────────────────────────────
 app.get('/health', (_req, res) => {
@@ -29,12 +31,33 @@ app.get('/health', (_req, res) => {
 })
 
 // ── API Routes ──────────────────────────────────
+app.use('/api', requireMailOperator(async token => {
+  const { data, error } = await supabase.auth.getUser(token)
+  if (error) {
+    if ([400, 401, 403].includes(error.status ?? 0)) return null
+    throw new Error('Auth unavailable')
+  }
+  return data.user
+}))
+app.use('/api', express.json({ limit: '512kb' }))
+app.get('/api/session', (_req, res) => res.json({ role: res.locals.operator.role }))
+const sendLimit = mailSendRateLimit()
+app.post('/api/compose/send', sendLimit)
+app.post('/api/queue/enqueue-manual', sendLimit)
+app.post('/api/queue/:id/send', sendLimit)
 app.use('/api', composeSendRouter)
 app.use('/api', queueSendRouter)
 app.use('/api', queueEnqueueManualRouter)
-app.use('/api', composeHistoryRouter)
+app.use('/api/compose-history', composeHistoryRouter)
 app.use('/api', templatesRouter)
 app.use('/api', queueDetailRouter)
+app.use('/api', (_req, res) => { res.status(404).json({ success: false, error: 'API route not found' }) })
+const apiError: ErrorRequestHandler = (err, _req, res, next) => {
+  if (res.headersSent) { next(err); return }
+  const status = err.status === 413 ? 413 : err.status === 400 ? 400 : 500
+  res.status(status).json({ success: false, error: status === 413 ? 'Payload too large' : status === 400 ? 'Invalid JSON' : 'Server error' })
+}
+app.use('/api', apiError)
 
 
 

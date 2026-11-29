@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 
-import { supabase } from '../../src/lib/supabaseClient'
+import { supabase } from '../lib/supabase'
 
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),

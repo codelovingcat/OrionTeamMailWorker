@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/apiFetch'
 // Mail kuyruğu tablosu — filtreleme, sayfalama, otomatik yenileme
 
 import { useState, useEffect, useCallback, useRef } from 'react'
@@ -94,7 +95,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
     setSendError(null)
 
     try {
-      const response = await fetch(`/api/queue/${queueId}/send`, {
+      const response = await apiFetch(`/api/queue/${queueId}/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -125,7 +126,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
     setDetailLoading(true)
     setDetailError(null)
     try {
-      const response = await fetch(`/api/queue/${queueId}/detail`, {
+      const response = await apiFetch(`/api/queue/${queueId}/detail`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -153,7 +154,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
 
     setDeleting(true)
     try {
-      const response = await fetch(`/api/queue/${queueId}`, {
+      const response = await apiFetch(`/api/queue/${queueId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

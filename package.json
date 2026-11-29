@@ -3,11 +3,11 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  
   "scripts": {
-    "dev"  : "vite",
+    "dev": "vite",
     "build": "node node_modules/vite/bin/vite.js build",
-    "start": "node node_modules/tsx/dist/cli.mjs server/index.ts"
+    "start": "node node_modules/tsx/dist/cli.mjs server/index.ts",
+    "test:security": "tsx --test server/tests/mailAuthorization.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.1",
@@ -34,5 +34,3 @@
     "zod": "^4.4.3"
   }
 }
-
-

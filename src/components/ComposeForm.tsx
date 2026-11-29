@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/apiFetch'
 // ComposeForm — Gmail benzeri manuel mail gönderim formu
 
 'use client'
@@ -141,7 +142,7 @@ export default function ComposeForm() {
  {/*} useEffect(() => {
     const load = async () => {
       try {
-        const resp = await fetch('/api/settings')
+        const resp = await apiFetch('/api/settings')
 
         if (!resp.ok) throw new Error('Ayarlar yüklenemedi')
         const json = (await resp.json()) as EmailSettings
@@ -217,7 +218,7 @@ export default function ComposeForm() {
         ? ccRecipients.map((r) => ({ email: r.email, name: r.name }))
         : []
 
-      const resp = await fetch('/api/queue/enqueue-manual', {
+      const resp = await apiFetch('/api/queue/enqueue-manual', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -275,7 +276,7 @@ export default function ComposeForm() {
         ? ccRecipients.map((r) => ({ email: r.email, name: r.name }))
         : []
 
-      const resp = await fetch('/api/compose/send', {
+      const resp = await apiFetch('/api/compose/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
