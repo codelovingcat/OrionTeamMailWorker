@@ -81,3 +81,12 @@ test('scheduled route fails closed without correct configured secret', async () 
     assert.equal(calls, 1)
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())) }
 })
+
+test('invalid producer template parameters never reach provider',async()=>{
+ const {store,outcomes}=fixture()
+ const template=await store.template('test');assert.ok(template)
+ store.template=async()=>({...template,template_code:'task_assigned',subject:'{{task_name}}'})
+ let sends=0
+ await createQueueProcessor(store,async()=>{sends++;return {messageId:'mock'}})()
+ assert.equal(sends,0);assert.deepEqual(outcomes,['failed'])
+})

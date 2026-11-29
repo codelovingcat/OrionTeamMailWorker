@@ -3,7 +3,8 @@ import { z } from 'zod'
 
 import { supabase } from '../lib/supabase'
 import { loadEmailSettings } from '../lib/settingsLoader'
-import { renderTemplate, renderSubject, wrapWithEmailLayout } from '../../src/lib/templateEngine'
+import { renderQueueTemplate, TemplateContractError } from '../lib/templateContract'
+import { wrapWithEmailLayout } from '../../src/lib/templateEngine'
 import type { EmailQueueItem, EmailTemplate } from '../../src/lib/types'
 
 const router = Router()
@@ -74,7 +75,7 @@ router.get('/queue/:id/detail', async (req, res) => {
       .select('*')
       .eq('template_code', item.template_code)
       .eq('is_active', true)
-      .single()
+      .maybeSingle()
 
     if (templateError) { res.status(503).json({success:false,code:'DATABASE_UNAVAILABLE',error:'Şablon okunamadı'}); return }
     if (!templateData) {
@@ -86,9 +87,9 @@ router.get('/queue/:id/detail', async (req, res) => {
     const template = templateData as EmailTemplate
 
     // ── Render et ──────────────────────────────────────────
-    const renderedHtml = renderTemplate(template.html_content, item.template_params)
-    const wrappedHtml = wrapWithEmailLayout(renderedHtml, settings)
-    const renderedSubject = renderSubject(template.subject, item.template_params)
+    const rendered = renderQueueTemplate(template, item.template_params)
+    const wrappedHtml = wrapWithEmailLayout(rendered.html, settings)
+    const renderedSubject = rendered.subject
 
     const response: QueueDetailResponse = {
       id: item.id,
@@ -103,7 +104,8 @@ router.get('/queue/:id/detail', async (req, res) => {
     }
 
     res.status(200).json({ success: true, data: response })
-  } catch {
+  } catch (err) {
+    if (err instanceof TemplateContractError) { res.status(422).json({success:false,error:'Şablon parametreleri eksik veya geçersiz'}); return }
     res.status(500).json({
       success: false,
       error: 'Sunucu hatası',

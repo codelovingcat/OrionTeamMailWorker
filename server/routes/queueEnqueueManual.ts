@@ -2,6 +2,8 @@ import { manualPayloadSchema } from '../lib/manualPayload'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
 import { supabase } from '../lib/supabase'
+import { renderQueueTemplate, TemplateContractError } from '../lib/templateContract'
+import type { EmailTemplate } from '../../src/lib/types'
 import { loadEmailSettings } from '../lib/settingsLoader'
 
 const router = Router()
@@ -30,11 +32,11 @@ router.post('/queue/enqueue-manual', async (req: Request, res: Response): Promis
       return
     }
 
-    // Not: Worker email_templates kullanarak render ettiği için normalde template_code doğrulanır.
-    // Ancak manuel enqueue hedefinde kullanıcı akışı bozulmasın diye template var/yok kontrolü yapmadan enqueue ediyoruz.
-    // Worker veya tekil gönderimde template bulunamazsa item 'failed' olur.
-
-
+    const { data: template, error: templateError } = await supabase.from('email_templates').select('id,template_name,template_code,subject,html_content,is_active,brevo_template_id,created_at').eq('template_code',MANUAL_TEMPLATE_CODE).eq('is_active',true).maybeSingle()
+    if (templateError) { res.status(503).json({success:false,error:'Şablon alınamadı'}); return }
+    if (!template) { res.status(422).json({success:false,error:'Aktif manuel mail şablonu bulunamadı'}); return }
+    try { renderQueueTemplate(template as EmailTemplate,{subject:body.subject,html_content:body.html_content}) }
+    catch (err) { if(err instanceof TemplateContractError){res.status(422).json({success:false,error:'Manuel mail şablonu geçersiz'});return} throw err }
     const priority: 'low' | 'medium' | 'high' = 'medium'
 
     // Her To alıcı için ayrı queue item ekleyelim (queue worker tek recipient gönderiyor)

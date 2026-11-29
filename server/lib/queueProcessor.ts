@@ -1,5 +1,6 @@
 import type { EmailQueueItem, EmailSettings, EmailTemplate, BrevoSendPayload, WorkerResult } from '../../src/lib/types'
-import { renderTemplate, renderSubject, wrapWithEmailLayout } from '../../src/lib/templateEngine'
+import { renderQueueTemplate, TemplateContractError } from './templateContract'
+import { wrapWithEmailLayout } from '../../src/lib/templateEngine'
 import { BrevoError } from './brevo'
 
 export type ClaimedJob = EmailQueueItem & { delivery_claim_token: string; cc_emails?: unknown; next_attempt_at: string }
@@ -41,16 +42,18 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
       if (!Array.isArray(cc) || cc.length > 20 || !cc.every(v => v && typeof v.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))) {
         return settle(job, 'failed', 'Invalid CC data')
       }
+      const rendered = renderQueueTemplate(template, job.template_params)
       payload = {
         sender: { email: settings.sender_email, name: settings.sender_name },
         to: [{ email: job.recipient_email, name: job.recipient_name ?? undefined }],
         cc: cc.length ? cc.map(v => ({ email: v.email, name: typeof v.name === 'string' ? v.name : undefined })) : undefined,
-        subject: renderSubject(template.subject, job.template_params),
-        htmlContent: wrapWithEmailLayout(renderTemplate(template.html_content, job.template_params), settings),
+        subject: rendered.subject,
+        htmlContent: wrapWithEmailLayout(rendered.html, settings),
         templateId: template.brevo_template_id ?? undefined,
         params: template.brevo_template_id ? job.template_params : undefined,
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof TemplateContractError) return settle(job, 'failed', err.message)
       return settle(job, job.attempt_count < settings.retry_limit ? 'retry' : 'failed', 'Preparation failed before delivery')
     }
     let messageId: string
