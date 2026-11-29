@@ -34,6 +34,7 @@ app.get('/health', (_req, res) => {
 
 // ── API Routes ──────────────────────────────────
 // GET is scheduler-only; POST is operator-only via the normal API middleware.
+app.head('/api/process-queue', (_req, res) => { res.status(405).end() })
 app.get('/api/process-queue', requireCronSecret(() => process.env.CRON_SECRET), async (_req, res) => {
   res.set('Cache-Control', 'no-store')
   const result = await processEmailQueue()

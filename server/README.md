@@ -47,8 +47,7 @@ The existing next_attempt_at, idempotency_key, cc_emails and status enum are reu
 No schema changes are applied by starting the app.
 
 Only the Express server runs delivery. POST /api/process-queue uses the operator
-bearer token. GET /api/process-queue uses a separate, random CRON_SECRET (minimum
-32 characters) and must be called against the actual Express host, not a static Vite
+bearer token. GET /api/process-queue uses a separate, random CRON_SECRET (at least 43 URL-safe characters; generate 32 random bytes, e.g. openssl rand -hex 32) and must be called against the actual Express host, not a static Vite
 deployment. Configure an external scheduler every five minutes, OR set
 QUEUE_CRON_ENABLED=true on one always-on Express instance. The internal timer is
 off by default and does not run immediately on startup. Do not enable both.

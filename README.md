@@ -615,10 +615,7 @@ OrionTeamMailWorker/
 │   │   └── ...
 │   │
 │   ├── lib/
-│   │   ├── brevo.ts
-│   │   ├── worker.ts
 │   │   ├── templateEngine.ts
-│   │   ├── settingsLoader.ts
 │   │   ├── supabaseClient.ts
 │   │   ├── useTemplateActions.ts
 │   │   └── types.ts
@@ -633,6 +630,10 @@ OrionTeamMailWorker/
 ├── server/
 │   ├── lib/
 │   │   ├── supabase.ts
+│   │   ├── brevo.ts
+│   │   ├── queueProcessor.ts
+│   │   ├── queueWorker.ts
+│   │   ├── cronAuthorization.ts
 │   │   └── settingsLoader.ts
 │   │
 │   ├── routes/
@@ -652,7 +653,6 @@ OrionTeamMailWorker/
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
-├── vercel.json
 └── index.html
 ```
 
@@ -697,7 +697,7 @@ OrionTeamMailWorker/
 
 * Vercel-compatible frontend build
 * Express server runtime
-* Vercel Cron configuration
+* Optional scheduler on the always-on Express host
 
 ---
 
@@ -731,7 +731,7 @@ cd OrionTeamMailWorker
 Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
 ---
@@ -748,7 +748,8 @@ locally. Never commit the filled file. Install dependencies with `npm ci`;
 | `VITE_SUPABASE_ANON_KEY` | Browser build | Public legacy anon key (or publishable key) |
 | `SUPABASE_URL` | Express host | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Express host only | Privileged server database access |
-| `CRON_SECRET` | Server scheduler only | Scheduled queue authentication (issue #2) |
+| `CRON_SECRET` | Server scheduler only | Scheduled queue authentication |
+| `QUEUE_CRON_ENABLED` | Express host | Optional five-minute timer; defaults to false |
 
 The browser and server must point to the same intended Supabase project.
 Set both VITE variables in the hosting build environment **before** building the
