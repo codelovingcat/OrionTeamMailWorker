@@ -6,7 +6,7 @@
  * Global replace: aynı placeholder birden fazla kez olabilir.
  */
 export function renderTemplate(html: string, params: Record<string, string>): string {
-  return html.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+  return html.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, key: string) => {
     return Object.prototype.hasOwnProperty.call(params, key) ? params[key] : ''
   })
 }
@@ -16,7 +16,7 @@ export function renderTemplate(html: string, params: Record<string, string>): st
  * renderTemplate ile aynı mantık, konu satırı için ayrı fonksiyon.
  */
 export function renderSubject(subject: string, params: Record<string, string>): string {
-  return subject.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+  return subject.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, key: string) => {
     return Object.prototype.hasOwnProperty.call(params, key) ? params[key] : ''
   })
 }

@@ -16,6 +16,10 @@ export function safeDeliveryReason(value:unknown){
     'Provider outcome unknown; review required':'Sağlayıcı sonucu belirsiz; tekrar göndermeden inceleyin.',
     'Provider response lacks message ID; review required':'Sağlayıcı onayı eksik; inceleme gerekiyor.',
     'Retry limit exhausted':'Maksimum deneme sayısı doldu.',
+    'Template contract rejected: inactive':'Şablon etkin değil.',
+    'Template contract rejected: missing_parameter':'Zorunlu şablon parametresi eksik veya geçersiz.',
+    'Template contract rejected: invalid_template':'Şablon içeriği geçersiz.',
+    'Template contract rejected: invalid_subject':'Şablon konusu geçersiz.',
   }
   if(/^Provider rejected delivery \(HTTP 4\d\d\)$/.test(value))return 'Sağlayıcı gönderimi reddetti (HTTP '+value.slice(-4,-1)+').'
   return Object.prototype.hasOwnProperty.call(reasons,value)?reasons[value]:'Gönderim hatası; sunucu kayıtlarını inceleyin.'
