@@ -55,9 +55,10 @@ router.get('/queue/:id/detail', async (req, res) => {
       .from('email_queue')
       .select('*')
       .eq('id', queueId)
-      .single()
+      .maybeSingle()
 
-    if (fetchError || !queueItem) {
+    if (fetchError) { res.status(503).json({success:false,code:'DATABASE_UNAVAILABLE',error:'Kuyruk okunamadı'}); return }
+    if (!queueItem) {
       res.status(404).json({
         success: false,
         error: 'Mail kuyruk item bulunamadı',
@@ -75,7 +76,8 @@ router.get('/queue/:id/detail', async (req, res) => {
       .eq('is_active', true)
       .single()
 
-    if (templateError || !templateData) {
+    if (templateError) { res.status(503).json({success:false,code:'DATABASE_UNAVAILABLE',error:'Şablon okunamadı'}); return }
+    if (!templateData) {
       const errMsg = `Template bulunamadı: '${item.template_code}'`
       res.status(404).json({ success: false, error: errMsg })
       return

@@ -21,7 +21,7 @@ export function renderSubject(subject: string, params: Record<string, string>): 
   })
 }
 
-export function wrapWithEmailLayout(htmlContent: string, settings: import('./types').EmailSettings): string {
+export function wrapWithEmailLayout(htmlContent: string, settings: Pick<import('./types').EmailSettings, 'sender_name' | 'sender_logo_url' | 'sender_website' | 'sender_address'>): string {
   const senderName = settings.sender_name
   const logoUrl = settings.sender_logo_url
   const senderWebsite = settings.sender_website

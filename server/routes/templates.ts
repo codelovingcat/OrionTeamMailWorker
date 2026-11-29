@@ -40,7 +40,7 @@ templatesRouter.get('/templates', async (_req: Request, res: Response) => {
     })
   } catch {
     const message = 'Şablonlar yüklenemedi'
-    res.status(500).json({ success: false, error: message })
+    res.status(503).json({ success:false, code:'DATABASE_UNAVAILABLE', error:message })
   }
 })
 
@@ -74,7 +74,7 @@ templatesRouter.get('/templates/:id', async (req: Request, res: Response) => {
     })
   } catch {
     const message = 'Şablon yüklenemedi'
-    res.status(500).json({ success: false, error: message })
+    res.status(503).json({ success:false, code:'DATABASE_UNAVAILABLE', error:message })
   }
 })
 
@@ -157,7 +157,7 @@ templatesRouter.post('/templates', async (req: Request, res: Response) => {
     })
   } catch {
     const message = 'Şablon oluşturulamadı'
-    res.status(500).json({ success: false, error: message })
+    res.status(503).json({ success:false, code:'DATABASE_UNAVAILABLE', error:message })
   }
 })
 
@@ -273,7 +273,7 @@ templatesRouter.patch('/templates/:id', async (req: Request, res: Response) => {
     })
   } catch {
     const message = 'Şablon güncellenemedi'
-    res.status(500).json({ success: false, error: message })
+    res.status(503).json({ success:false, code:'DATABASE_UNAVAILABLE', error:message })
   }
 })
 
@@ -324,6 +324,6 @@ templatesRouter.delete('/templates/:id', async (req: Request, res: Response) => 
     })
   } catch {
     const message = 'Şablon silinemedi'
-    res.status(500).json({ success: false, error: message })
+    res.status(503).json({ success:false, code:'DATABASE_UNAVAILABLE', error:message })
   }
 })
