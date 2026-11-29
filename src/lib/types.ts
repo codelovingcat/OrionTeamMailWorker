@@ -89,7 +89,7 @@ export interface WorkerResult {
   message: string
 }
 
-export type StatusFilter = 'all' | 'pending' | 'sent' | 'failed'
+export type StatusFilter = 'all' | 'pending' | 'sent' | 'failed' | 'review'
 
 export interface QueueResponse {
   data: EmailQueueItem[]

@@ -31,7 +31,7 @@ function truncate(str: string, max: number): string {
   return str.length > max ? str.substring(0, max) + '…' : str
 }
 
-type QueueListItem = Pick<EmailQueueItem, 'id'|'recipient_email'|'recipient_name'|'template_code'|'priority'|'status'|'attempt_count'|'created_at'|'sent_at'|'error_message'>
+type QueueListItem = { delivery_state?:string; delivery_claimed_at?:string|null; next_attempt_at?:string|null; last_attempt_at?:string|null; brevo_message_id?:string|null } & Pick<EmailQueueItem, 'id'|'recipient_email'|'recipient_name'|'template_code'|'priority'|'status'|'attempt_count'|'created_at'|'sent_at'|'error_message'>
 
 export default function QueueTable({ refreshTrigger }: QueueTableProps) {
   const [items, setItems] = useState<QueueListItem[]>([])
@@ -198,6 +198,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
     { key: 'pending', label: '⏳ Bekleyen', color: 'text-yellow-300' },
     { key: 'sent', label: '✅ Gönderilen', color: 'text-emerald-300' },
     { key: 'failed', label: '❌ Başarısız', color: 'text-red-300' },
+    { key: 'review', label: 'İnceleme', color: 'text-amber-300' },
   ]
 
   return (
@@ -331,7 +332,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                   </td>
                   <td className="px-4 py-3.5">
                     {/* Hatalı satırlarda tooltip ile hata mesajı */}
-                    {item.status === 'failed' && item.error_message ? (
+                    {item.error_message ? (
                       <div className="group relative inline-flex">
                         <StatusBadge status={item.status} />
                         <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block z-10 w-64">
@@ -350,6 +351,11 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                       item.attempt_count > 0 ? 'text-orange-400' : 'text-gray-500'
                     }`}>
                       {item.attempt_count}
+                      {item.last_attempt_at && <span className="block text-xs text-gray-400">{formatDate(item.last_attempt_at)}</span>}
+                      {item.brevo_message_id && <span className="block max-w-36 truncate text-xs" title={item.brevo_message_id}>ID: {item.brevo_message_id}</span>}
+                      {item.delivery_state === 'review' && <span className="block text-amber-400 text-xs">İnceleme gerekli</span>}
+                      {item.delivery_state === 'processing' && <span className="block text-blue-400 text-xs">İşleniyor</span>}
+                      {item.delivery_state === 'retry_wait' && <span className="block text-gray-400 text-xs">Retry: {formatDate(item.next_attempt_at ?? null)}</span>}
                     </span>
                   </td>
                   <td className="px-4 py-3.5 text-gray-500 text-xs hidden xl:table-cell whitespace-nowrap">
@@ -357,7 +363,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-1.5">
-                      {item.status === 'pending' ? (
+                      {item.status === 'pending' && !item.delivery_claimed_at && item.delivery_state !== 'retry_wait' ? (
                         <button
                           onClick={() => handleSendEmail(item.id)}
                           disabled={sendingId === item.id}
@@ -394,7 +400,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                       </button>
                       <button
                         onClick={() => setDeleteConfirmId(item.id)}
-                        disabled={deleting}
+                        disabled={deleting || !!item.delivery_claimed_at}
                         className="p-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Sil"
                       >

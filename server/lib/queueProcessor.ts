@@ -61,7 +61,7 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
     } catch (err) {
       // A timeout/network error or 5xx may occur after provider acceptance.
       // Keep the claim for reconciliation instead of blindly resending.
-      if (!(err instanceof BrevoError) || err.statusCode === 0 || err.statusCode >= 500) {
+      if (!(err instanceof BrevoError) || err.statusCode < 400 || err.statusCode === 408 || err.statusCode >= 500) {
         return settle(job, 'uncertain', 'Provider outcome unknown; review required')
       }
       if (err.statusCode === 429 && job.attempt_count < settings.retry_limit) {
@@ -83,10 +83,11 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
       if (!Number.isSafeInteger(settings.daily_limit) || settings.daily_limit < 0 || !Number.isSafeInteger(settings.retry_limit) || settings.retry_limit < 1 || !settings.brevo_api_key) {
         throw new Error('Invalid settings')
       }
+      // Sweep exhausted rows even if the daily quota is full.
       const quota = await store.remainingQuota(settings.daily_limit)
       const limit = Math.min(id === undefined ? 10 : 1, quota)
+      const items = await store.candidates(Math.max(0, limit), settings.retry_limit, id)
       if (limit <= 0) return { success: false, sent, failed, skipped, message: 'Günlük limit doldu' }
-      const items = await store.candidates(limit, settings.retry_limit, id)
       if (id !== undefined && !items.length) return { success: false, sent, failed, skipped: 1, message: 'Mail bulunamadı veya gönderime uygun değil' }
       for (const item of items) {
         if (await store.remainingQuota(settings.daily_limit) <= 0) { skipped++; continue }
