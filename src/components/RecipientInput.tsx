@@ -3,7 +3,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { readApi } from '../lib/dashboardApi'
 import type { Recipient, RecipientSearchResult } from '../lib/types'
 import RecipientBadge from './RecipientBadge'
 
@@ -53,64 +53,31 @@ export default function RecipientInput({ value, onChange, placeholder }: Recipie
     const trimmed = query.trim()
     if (trimmed.length < 2) {
       setResults([])
+      setLoading(false)
       setOpen(false)
       return
     }
 
+    const controller=new AbortController()
     const t = window.setTimeout(async () => {
       setLoading(true)
       try {
-        const pattern = `%${trimmed}%`
-
-        const [{ data: memberRows, error: memberErr }, { data: speakerRows, error: speakerErr }] = await Promise.all([
-          supabase
-            .from('members')
-            .select('id,name,email,avatar,job_title')
-            .or(`name.ilike.${pattern},email.ilike.${pattern}`)
-            .not('email', 'is', null)
-            .eq('is_active', true)
-            .limit(5),
-          supabase
-            .from('speakers')
-            .select('id,full_name,email,image_url,title,company')
-            .or(`full_name.ilike.${pattern},email.ilike.${pattern}`)
-            .not('email', 'is', null)
-            .limit(5),
-        ])
-
-        if (memberErr) throw new Error(memberErr.message)
-        if (speakerErr) throw new Error(speakerErr.message)
-
-        const memberResults: RecipientSearchResult[] = (memberRows ?? []).map((m: any) => ({
-          id: m.id,
-          name: m.name,
-          email: m.email,
-          type: 'member',
-          subtitle: m.job_title ?? '',
-          avatar: m.avatar ?? null,
-        }))
-
-        const speakerResults: RecipientSearchResult[] = (speakerRows ?? []).map((s: any) => ({
-          id: s.id,
-          name: s.full_name,
-          email: s.email,
-          type: 'speaker',
-          subtitle: `${s.title ?? ''}${s.company ? ` · ${s.company}` : ''}`.trim(),
-          avatar: s.image_url ?? null,
-        }))
-
-        setResults([...memberResults, ...speakerResults])
+        const {data}=await readApi<{data:RecipientSearchResult[]}>('/api/dashboard/recipients?q='+encodeURIComponent(trimmed),{signal:controller.signal})
+        if(controller.signal.aborted)return
+        setResults(data)
         setOpen(true)
       } catch (err) {
+        if(controller.signal.aborted)return
         setError(err instanceof Error ? err.message : 'Arama hatası')
         setResults([])
         setOpen(false)
       } finally {
-        setLoading(false)
+        if(!controller.signal.aborted)setLoading(false)
       }
     }, 300)
 
     return () => {
+      controller.abort()
       window.clearTimeout(t)
     }
   }, [query])

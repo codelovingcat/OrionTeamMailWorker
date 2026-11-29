@@ -5,7 +5,7 @@ import { apiFetch } from '../lib/apiFetch'
 
 import { useEffect, useMemo, useState } from 'react'
 import type { ManualEmail } from '../lib/types'
-import { supabase } from '../lib/supabaseClient'
+import { readApi } from '../lib/dashboardApi'
 import { ChevronLeft, ChevronRight, Loader2, Eye, X, Trash2 } from 'lucide-react'
 
 const PAGE_LIMIT = 20
@@ -32,6 +32,7 @@ export default function MailHistoryTable() {
   const [total, setTotal] = useState<number>(0)
   const [page, setPage] = useState<number>(1)
   const [limit] = useState<number>(PAGE_LIMIT)
+  const [loadError,setLoadError]=useState('')
   const [loading, setLoading] = useState<boolean>(true)
   const [selectedMail, setSelectedMail] = useState<ManualEmail | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
@@ -42,22 +43,13 @@ export default function MailHistoryTable() {
   const fetchData = async (p: number) => {
     setLoading(true)
     try {
-      const from = (p - 1) * limit
-      const to = p * limit - 1
-
-      const { data: rows, count, error } = await supabase
-        .from('manual_emails')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to)
-
-      if (error) throw new Error(error.message)
-
-      setData((rows ?? []) as ManualEmail[])
-      setTotal(count ?? 0)
+      setLoadError('')
+      const {data:rows,total}=await readApi<{data:ManualEmail[];total:number}>(`/api/compose-history?page=${p}&limit=${limit}`)
+      setData(rows)
+      setTotal(total)
       setPage(p)
     } catch (err) {
-      console.error('Geçmiş yüklenemedi:', err)
+      setLoadError(err instanceof Error?err.message:'Geçmiş alınamadı')
       setData([])
       setTotal(0)
     } finally {
@@ -127,6 +119,7 @@ export default function MailHistoryTable() {
         </div>
       </div>
 
+      {loadError && <p role="alert" className="p-4 text-red-400">{loadError}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
