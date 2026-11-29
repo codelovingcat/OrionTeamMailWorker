@@ -17,11 +17,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run test:security
-      - run: npm run test:queue
-      - run: npm run test:dashboard
-      - run: npm run test:idempotency
-      - run: npx --no-install tsx --test server/tests/templateContract.test.ts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run audit:deps
       - run: npm run build
         env:
           VITE_SUPABASE_URL: https://example.invalid

@@ -79,9 +79,9 @@ The worker keeps track of delivery attempts for every queued email.
 
 Retry behavior is based on the type of Brevo/API failure:
 
-* **4xx responses:** treated as non-retryable client errors
-* **5xx responses:** treated as retryable server errors
-* **Network errors / timeouts:** retryable
+* **HTTP 429:** bounded retry after a definite rate-limit rejection
+* **Other definite 4xx rejections:** terminal failure (HTTP 408 requires review)
+* **5xx / network errors / timeouts:** uncertain outcome; retain claim for manual review
 * Maximum attempts are controlled through the `retry_limit` setting
 
 This prevents permanently invalid requests from being retried indefinitely while still allowing temporary infrastructure failures to recover automatically.
@@ -1030,3 +1030,6 @@ A license has not yet been specified in the repository.
 
 
 **Queue deployment:** See [server/README.md](server/README.md) for the required shared database migration, server-only queue endpoint and opt-in scheduler. The Vercel cron configuration is removed because it did not route to the Express backend.
+
+## Release and readiness
+See [deployment runbook](docs/deployment.md) for CI, health endpoints, scheduler modes and rollout prerequisites. No live deployment is performed by repository CI.
