@@ -13,6 +13,7 @@ import { requireMailOperator, mailSendRateLimit } from './lib/mailAuthorization'
 import type { ErrorRequestHandler } from 'express'
 import { processEmailQueue } from './lib/queueWorker'
 import { requireCronSecret } from './lib/cronAuthorization'
+import { createDashboardRouter } from './routes/dashboard'
 
 
 
@@ -48,7 +49,9 @@ app.use('/api', requireMailOperator(async token => {
   }
   return data.user
 }))
+app.use('/api', (_req,res,next)=>{res.set('Cache-Control','no-store');next()})
 app.use('/api', express.json({ limit: '512kb' }))
+app.use('/api', createDashboardRouter(supabase))
 app.get('/api/session', (_req, res) => res.json({ role: res.locals.operator.role }))
 const sendLimit = mailSendRateLimit()
 app.post('/api/process-queue', sendLimit, async (_req, res) => {

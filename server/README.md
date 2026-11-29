@@ -74,3 +74,6 @@ Tests: npm run test:queue and npm run test:security. These use fake store/provid
 and never send real emails. The concurrency test checks the worker contract with a
 mock atomic claim; verify the conditional update in an isolated Postgres/Supabase
 environment before production activation.
+
+## Secured dashboard (#3)
+All dashboard data is fetched from Express with the operator bearer token. Only authentication uses the browser Supabase client. Settings reads expose an explicit allowlist and Brevo configured boolean, never the stored key. Settings writes (including key replacement) require admin; operator access remains read-only for settings. Other existing mail/template permissions remain unchanged. Queue/history/log data uses bounded requests and explicit projections; legacy provider errors are redacted. Recipient search retains manual external addresses and matches members/speakers using structured filters. Counts use UTC, consistent with the current queue worker. No RLS grants or schema changes are required for these endpoints. Existing #2 migration and #1 role provisioning remain prerequisites for live delivery and login.
