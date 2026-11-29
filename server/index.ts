@@ -7,6 +7,7 @@ import { queueSendRouter } from './routes/queueSend'
 import { queueEnqueueManualRouter } from './routes/queueEnqueueManual'
 import { composeHistoryRouter } from './routes/composeHistory'
 import { templatesRouter } from './routes/templates'
+import { dashboardRouter } from './routes/dashboard'
 import { queueDetailRouter } from './routes/queueDetail'
 import { supabase } from './lib/supabase'
 import { requireMailOperator, mailSendRateLimit } from './lib/mailAuthorization'
@@ -58,6 +59,7 @@ app.post('/api/process-queue', sendLimit, async (_req, res) => {
 app.post('/api/compose/send', sendLimit)
 app.post('/api/queue/enqueue-manual', sendLimit)
 app.post('/api/queue/:id/send', sendLimit)
+app.use('/api', dashboardRouter(supabase))
 app.use('/api', composeSendRouter)
 app.use('/api', queueSendRouter)
 app.use('/api', queueEnqueueManualRouter)
