@@ -4,7 +4,7 @@ import { apiFetch } from '../lib/apiFetch'
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { dashboardApi } from '../lib/dashboardApi'
 import type { Recipient, SendResult, EmailTemplate } from '../lib/types'
 import RecipientInput from './RecipientInput'
 import ComposeEditor from './ComposeEditor'
@@ -83,77 +83,16 @@ export default function ComposeForm() {
 
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('email_settings')
-          .select('setting_key, setting_value')
-
-        if (error || !data) return
-
-        const map = data.reduce<Record<string, string>>((acc, row) => {
-          acc[row.setting_key] = row.setting_value ?? ''
-          return acc
-        }, {})
-
-        setSenderInfo({
-          name: map['sender_name'] ?? '',
-          email: map['sender_email'] ?? '',
-        })
-      } catch {
-        // ignore
-      }
-    }
-
-    void load()
+    let active = true
+    void dashboardApi<{data:Record<string,string>}>('/api/settings').then(({data}) => {
+      if (active) setSenderInfo({name:data.sender_name,email:data.sender_email})
+    }).catch(err => { if(active) setError(err instanceof Error ? err.message : 'Ayarlar yüklenemedi') })
+    void dashboardApi<{data:EmailTemplate[]}>('/api/templates').then(({data}) => {
+      if(active) setTemplates(data.filter(t=>t.is_active))
+    }).catch(err => { if(active) setError(err instanceof Error ? err.message : 'Şablonlar yüklenemedi') })
+      .finally(()=>{if(active) setLoadingTemplates(false)})
+    return ()=>{active=false}
   }, [])
-
-
-  // ── Şablonları Yükle ──────────────────────────────────────
-  useEffect(() => {
-    const loadTemplates = async () => {
-      setLoadingTemplates(true)
-      try {
-        const { data, error } = await supabase
-          .from('email_templates')
-          .select('*')
-          .eq('is_active', true)
-          .order('template_name', { ascending: true })
-
-        if (error || !data) {
-          console.error('Şablonlar yüklenemedi:', error)
-          setTemplates([])
-        } else {
-          setTemplates(data as EmailTemplate[])
-        }
-      } catch (err) {
-        console.error('Şablonları yükleme hatası:', err)
-        setTemplates([])
-      } finally {
-        setLoadingTemplates(false)
-      }
-    }
-
-    void loadTemplates()
-  }, [])
-
-
-
- {/*} useEffect(() => {
-    const load = async () => {
-      try {
-        const resp = await apiFetch('/api/settings')
-
-        if (!resp.ok) throw new Error('Ayarlar yüklenemedi')
-        const json = (await resp.json()) as EmailSettings
-        setSenderInfo({ name: json.sender_name, email: json.sender_email })
-      } catch {
-        setSenderInfo(null)
-      }
-    }
-
-    void load()
-  }, [])*/}
 
   const canSend = useMemo(() => {
     if (isSending) return false
