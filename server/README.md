@@ -75,19 +75,9 @@ and never send real emails. The concurrency test checks the worker contract with
 mock atomic claim; verify the conditional update in an isolated Postgres/Supabase
 environment before production activation.
 
-## Dashboard API (#3 / Task Manager #26)
+## Secured dashboard (#3)
+All dashboard data is fetched from Express with the operator bearer token. Only authentication uses the browser Supabase client. Settings reads expose an explicit allowlist and Brevo configured boolean, never the stored key. Only allowlisted non-secret settings writes require admin; operator access remains read-only for settings. Provider credentials cannot be changed through the dashboard/API: rotate them through the authorized server-side database administration workflow. Other existing mail/template permissions remain unchanged. Queue/history/log data uses bounded requests and explicit projections; legacy provider errors are redacted. Recipient search retains manual external addresses and matches members/speakers using structured filters. Counts use UTC, consistent with the current queue worker. No RLS grants or schema changes are required for these endpoints. Existing #2 migration and #1 role provisioning remain prerequisites for live delivery and login.
 
-The browser uses Supabase Auth only; operational reads go through authenticated
-same-origin Express endpoints. Mail admin/operator roles may read dashboard
-statistics, queue summaries, templates, history and recipient search. Only mail
-admins may edit allowlisted non-secret settings. Provider credentials are never
-read or edited in the dashboard: manage the server-side email_settings credential
-through the authorized database administration workflow. Logs and queue lists
-omit raw provider error payloads and claim tokens; detailed reconciliation is
-server-side work. UTC daily counts match the worker, not the browser timezone.
-No RLS grants are changed. Empty results are distinct from unavailable data.
+Template editor and compose preview also use these APIs. System template updates/deletes retain the existing server-side restrictions; the edit form disables saving system templates rather than bypassing those rules. Legacy provider failure detail is intentionally not returned until safe structured error reporting in #7.
 
-Deploy only after verifying real operator roles, shared database claim columns,
-queue ownership and #4/#7 contract/concurrency gates. Do not enable both the
-Task Manager legacy worker and this worker as independent consumers. No real mail
-or live database changes were performed by the dashboard implementation.
+The dashboard test suite also recursively checks frontend source for direct Supabase table calls. Do not run independent legacy Task Manager and mail worker consumers concurrently.

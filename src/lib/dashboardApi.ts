@@ -1,16 +1,13 @@
 import { apiFetch } from './apiFetch'
-import type { EmailTemplate } from './types'
-export async function readApi<T>(path:string, init?:RequestInit):Promise<T>{
-  const res=await apiFetch(path,init)
-  if(!res.ok) throw new Error(res.status===401?'Oturum açmanız gerekiyor':res.status===403?'Yetkiniz yok':res.status===400?'Geçersiz istek':'Sunucu işlemi başarısız')
-  return res.json() as Promise<T>
+export class DashboardApiError extends Error {
+  constructor(public status:number, public code:string, message:string) { super(message); this.name='DashboardApiError' }
 }
-export async function getSettings(){
-  return (await readApi<{data:Array<{setting_key:string;setting_value:string|null}>}>('/api/dashboard/settings')).data
-}
-export async function getTemplates(){
-  return (await readApi<{data:EmailTemplate[]}>('/api/templates')).data
-}
-export async function saveSetting(key:string,value:string){
-  await readApi('/api/dashboard/settings/'+encodeURIComponent(key),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})})
+export async function dashboardApi<T>(path:string,init?:RequestInit):Promise<T> {
+  const response = await apiFetch(path,init)
+  const body = await response.json().catch(()=>null)
+  if (!response.ok || !body || body.success === false) {
+    const messages:Record<number,string> = {401:'Oturumunuz geçersiz.',403:'Bu işlem için yetkiniz yok.',503:'Veritabanına veya sunucuya erişilemiyor.'}
+    throw new DashboardApiError(response.status,body?.code ?? 'API_ERROR',messages[response.status] ?? (response.status===409?'Kayıt zaten mevcut veya işlem çakışıyor.':response.status===400?'Geçersiz istek.':response.status===404?'Kayıt bulunamadı.':'İşlem tamamlanamadı.'))
+  }
+  return body as T
 }

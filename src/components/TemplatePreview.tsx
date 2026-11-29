@@ -85,7 +85,7 @@ export default function TemplatePreview({
           <iframe
             title="template-preview"
             className="w-full min-h-[260px]"
-            sandbox="allow-same-origin"
+            sandbox="" referrerPolicy="no-referrer"
             srcDoc={rendered}
           />
         </div>

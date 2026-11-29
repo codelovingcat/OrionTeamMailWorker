@@ -5,7 +5,7 @@ import { apiFetch } from '../lib/apiFetch'
 
 import { useEffect, useMemo, useState } from 'react'
 import type { ManualEmail } from '../lib/types'
-import { readApi } from '../lib/dashboardApi'
+import { dashboardApi } from '../lib/dashboardApi'
 import { ChevronLeft, ChevronRight, Loader2, Eye, X, Trash2 } from 'lucide-react'
 
 const PAGE_LIMIT = 20
@@ -32,8 +32,8 @@ export default function MailHistoryTable() {
   const [total, setTotal] = useState<number>(0)
   const [page, setPage] = useState<number>(1)
   const [limit] = useState<number>(PAGE_LIMIT)
-  const [loadError,setLoadError]=useState('')
   const [loading, setLoading] = useState<boolean>(true)
+  const [loadError, setLoadError] = useState<string|null>(null)
   const [selectedMail, setSelectedMail] = useState<ManualEmail | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<boolean>(false)
@@ -43,13 +43,13 @@ export default function MailHistoryTable() {
   const fetchData = async (p: number) => {
     setLoading(true)
     try {
-      setLoadError('')
-      const {data:rows,total}=await readApi<{data:ManualEmail[];total:number}>(`/api/compose-history?page=${p}&limit=${limit}`)
-      setData(rows)
-      setTotal(total)
+      setLoadError(null)
+      const result = await dashboardApi<{data:ManualEmail[];total:number}>(`/api/compose-history?page=${p}&limit=${limit}`)
+      setData(result.data)
+      setTotal(result.total)
       setPage(p)
     } catch (err) {
-      setLoadError(err instanceof Error?err.message:'Geçmiş alınamadı')
+      setLoadError(err instanceof Error ? err.message : 'Geçmiş yüklenemedi')
       setData([])
       setTotal(0)
     } finally {
@@ -109,6 +109,7 @@ export default function MailHistoryTable() {
 
   return (
     <div className="bg-gray-800 border border-gray-700 rounded-2xl overflow-hidden">
+      {loadError && <div role="alert" className="p-4 text-red-400">{loadError}</div>}
       <div className="flex items-center justify-between gap-3 p-5 border-b border-gray-700">
         <div>
           <h2 className="text-base font-semibold text-white">Gönderim Geçmişi</h2>
@@ -119,7 +120,6 @@ export default function MailHistoryTable() {
         </div>
       </div>
 
-      {loadError && <p role="alert" className="p-4 text-red-400">{loadError}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -309,7 +309,7 @@ export default function MailHistoryTable() {
                 <div className="text-xs text-gray-400">— HTML Önizleme —</div>
                 <iframe
                   title="Mail detay önizleme"
-                  sandbox="allow-same-origin"
+                  sandbox="" referrerPolicy="no-referrer"
                   className="w-full min-h-[420px] bg-white rounded-xl border border-gray-200"
                   srcDoc={selectedMail.html_content}
                 />

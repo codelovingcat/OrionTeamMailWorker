@@ -1,7 +1,7 @@
 // Son gönderim logları paneli — email_send_logs tablosunu gösterir
 
 import { useState, useEffect } from 'react'
-import { readApi } from '../lib/dashboardApi'
+import { dashboardApi } from '../lib/dashboardApi'
 import { Activity, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react'
 
 interface LogEntry {
@@ -34,10 +34,12 @@ export default function LogsPanel() {
     setLoading(true)
     setError(null)
     try {
-      const {data} = await readApi<{data:LogEntry[]}>('/api/dashboard/logs')
+      const {data} = await dashboardApi<{data:LogEntry[]}>('/api/logs')
       setLogs(data)
-    } catch (err) {setLogs([]);setError(err instanceof Error ? err.message : 'Loglar alınamadı')}
-    finally {setLoading(false)}
+    } catch(err) {
+      setLogs([])
+      setError(err instanceof Error ? err.message : 'Loglar yüklenemedi')
+    } finally { setLoading(false) }
   }
 
   useEffect(() => {

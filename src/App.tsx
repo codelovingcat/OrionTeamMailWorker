@@ -2,7 +2,7 @@
 // Brevo + Supabase Email Worker Dashboard
 
 import { useState, useEffect, useCallback } from 'react'
-import { readApi } from './lib/dashboardApi'
+import { dashboardApi } from './lib/dashboardApi'
 import { DashboardStats } from './lib/types'
 import StatsCards from './components/StatsCards'
 import ComposeForm from './components/ComposeForm'
@@ -28,8 +28,8 @@ type ActiveTab = 'dashboard' | 'compose' | 'settings' | 'templates' | 'logs'
 
 export default function App() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
-  const [statsError, setStatsError] = useState<string | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState<string | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
   const [refreshing, setRefreshing] = useState(false)
@@ -39,11 +39,11 @@ export default function App() {
 
     setStatsError(null)
     try {
-      const { data } = await readApi<{data:DashboardStats}>('/api/dashboard/stats')
-      setStats(data)
+      const result = await dashboardApi<{data:DashboardStats}>('/api/stats')
+      setStats(result.data)
     } catch (err) {
       setStats(null)
-      setStatsError(err instanceof Error ? err.message : 'Metrikler alınamadı')
+      setStatsError(err instanceof Error ? err.message : 'İstatistikler alınamadı')
     } finally {
       setStatsLoading(false)
     }
@@ -139,10 +139,10 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <>
             {/* İstatistik Kartları */}
-            {statsError ? <p role="alert" className="text-red-400">{statsError}</p> : <StatsCards stats={stats} loading={statsLoading} /> }
+            {statsError ? <div role="alert" className="text-red-400">{statsError}</div> : <StatsCards stats={stats} loading={statsLoading} />}
 
             {/* Son çalışma bilgisi */}
-            {!statsError && <LastRunInfo stats={stats} loading={statsLoading} />}
+            <LastRunInfo stats={stats} loading={statsLoading} />
 
             {/* Mail Kuyruğu Tablosu */}
             <QueueTable refreshTrigger={refreshTrigger} />

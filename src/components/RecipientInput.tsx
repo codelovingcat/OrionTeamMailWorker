@@ -3,7 +3,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { readApi } from '../lib/dashboardApi'
+import { dashboardApi } from '../lib/dashboardApi'
 import type { Recipient, RecipientSearchResult } from '../lib/types'
 import RecipientBadge from './RecipientBadge'
 
@@ -53,32 +53,32 @@ export default function RecipientInput({ value, onChange, placeholder }: Recipie
     const trimmed = query.trim()
     if (trimmed.length < 2) {
       setResults([])
-      setLoading(false)
       setOpen(false)
       return
     }
 
-    const controller=new AbortController()
+    let active = true
     const t = window.setTimeout(async () => {
       setLoading(true)
       try {
-        const {data}=await readApi<{data:RecipientSearchResult[]}>('/api/dashboard/recipients?q='+encodeURIComponent(trimmed),{signal:controller.signal})
-        if(controller.signal.aborted)return
+        const {data} = await dashboardApi<{data:RecipientSearchResult[]}>(`/api/recipients?q=${encodeURIComponent(trimmed)}`)
+        if (!active) return
         setResults(data)
         setOpen(true)
       } catch (err) {
-        if(controller.signal.aborted)return
+        if (!active) return
         setError(err instanceof Error ? err.message : 'Arama hatası')
         setResults([])
         setOpen(false)
       } finally {
-        if(!controller.signal.aborted)setLoading(false)
+        if (active) setLoading(false)
       }
     }, 300)
 
     return () => {
-      controller.abort()
+      active = false
       window.clearTimeout(t)
+      setLoading(false)
     }
   }, [query])
 

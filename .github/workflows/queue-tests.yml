@@ -19,7 +19,7 @@ jobs:
       - run: npm ci
       - run: npm run test:security
       - run: npm run test:queue
-      - run: npx --no-install tsx --test server/tests/dashboard.test.ts
+      - run: npm run test:dashboard
       - run: npm run build
         env:
           VITE_SUPABASE_URL: https://example.invalid

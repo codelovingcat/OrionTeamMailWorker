@@ -4,7 +4,7 @@ import { apiFetch } from '../lib/apiFetch'
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { getSettings, getTemplates } from '../lib/dashboardApi'
+import { dashboardApi } from '../lib/dashboardApi'
 import type { Recipient, SendResult, EmailTemplate } from '../lib/types'
 import RecipientInput from './RecipientInput'
 import ComposeEditor from './ComposeEditor'
@@ -83,51 +83,19 @@ export default function ComposeForm() {
 
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const data = await getSettings()
-
-        const map = data.reduce<Record<string, string>>((acc, row) => {
-          acc[row.setting_key] = row.setting_value ?? ''
-          return acc
-        }, {})
-
-        setSenderInfo({
-          name: map['sender_name'] ?? '',
-          email: map['sender_email'] ?? '',
-        })
-      } catch {
-        setError('Gönderici ayarları alınamadı')
-      }
-    }
-
-    void load()
+    let active = true
+    void dashboardApi<{data:Record<string,string>}>('/api/settings').then(({data}) => {
+      if (active) setSenderInfo({name:data.sender_name,email:data.sender_email})
+    }).catch(err => { if(active) setError(err instanceof Error ? err.message : 'Ayarlar yüklenemedi') })
+    void dashboardApi<{data:EmailTemplate[]}>('/api/templates').then(({data}) => {
+      if(active) setTemplates(data.filter(t=>t.is_active))
+    }).catch(err => { if(active) setError(err instanceof Error ? err.message : 'Şablonlar yüklenemedi') })
+      .finally(()=>{if(active) setLoadingTemplates(false)})
+    return ()=>{active=false}
   }, [])
-
-
-  // ── Şablonları Yükle ──────────────────────────────────────
-  useEffect(() => {
-    const loadTemplates = async () => {
-      setLoadingTemplates(true)
-      try {
-        const data = await getTemplates()
-        setTemplates(data.filter(t=>t.is_active))
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Şablonlar alınamadı')
-        setTemplates([])
-      } finally {
-        setLoadingTemplates(false)
-      }
-    }
-
-    void loadTemplates()
-  }, [])
-
-
-
 
   const canSend = useMemo(() => {
-    if (isSending || !senderInfo?.email) return false
+    if (isSending) return false
     if (toRecipients.length === 0) return false
     if (subject.trim().length === 0) return false
     if (htmlContent.trim().length === 0) return false
@@ -141,7 +109,7 @@ export default function ComposeForm() {
     }
 
     return true
-  }, [ccRecipients, htmlContent, isSending, senderInfo, subject, toRecipients])
+  }, [ccRecipients, htmlContent, isSending, subject, toRecipients])
 
   const handleClear = () => {
     setToRecipients([])

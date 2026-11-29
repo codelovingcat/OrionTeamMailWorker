@@ -1,82 +1,130 @@
-import { Router } from 'express'
+import { Router, type Response } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { z } from 'zod'
+import type { RecipientSearchResult } from '../../src/lib/types'
 
-export const visibleSettings = ['sender_email','sender_name','sender_logo_url','sender_website','sender_address','daily_limit','retry_limit','enabled'] as const
-export function validSetting(key: string, value: unknown): value is string {
-  if (!(visibleSettings as readonly string[]).includes(key) || typeof value !== 'string' || value.length > 2048 || /[\x00-\x1f\x7f]/.test(value)) return false
-  if (key === 'daily_limit' || key === 'retry_limit') return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= (key === 'daily_limit' ? 100000 : 20)
-  if (key === 'enabled') return value === 'true' || value === 'false'
-  if (key === 'sender_email') return value.length <= 255 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-  if (key === 'sender_name') return value.trim().length > 0 && value.length <= 255
-  if (key === 'sender_website' || key === 'sender_logo_url') {
-    if (!value) return true
-    try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password } catch { return false }
-  }
-  return true
+const publicKeys = ['sender_email', 'sender_name', 'sender_logo_url', 'sender_website', 'sender_address', 'daily_limit', 'retry_limit', 'enabled'] as const
+const pagination = z.object({
+  page: z.string().regex(/^\d{1,5}$/).transform(Number).pipe(z.number().int().min(1).max(10000)).optional().transform(v => v ?? 1),
+  limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().int().min(1).max(100)).optional().transform(v => v ?? 20),
+  status: z.enum(['all', 'pending', 'sent', 'failed']).default('all'),
+})
+const webUrl = z.string().max(2048).refine(v => {
+  if (!v) return true
+  try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password }
+  catch { return false }
+})
+const settingsValidators = {
+  sender_email: z.string().trim().max(254).email(),
+  sender_name: z.string().trim().min(1).max(200),
+  sender_logo_url: webUrl,
+  sender_website: webUrl,
+  sender_address: z.string().max(500),
+  daily_limit: z.string().regex(/^\d{1,6}$/),
+  retry_limit: z.string().regex(/^(?:[1-9]|10)$/),
+  enabled: z.enum(['true', 'false']),
 }
-export function safeSettings(rows: Array<{ setting_key: string; setting_value: string | null }>) {
-  return rows.filter(row => (visibleSettings as readonly string[]).includes(row.setting_key))
-    .map(row => ({ setting_key: row.setting_key, setting_value: row.setting_value }))
+function fail(res: Response, status: number, code: string, error: string) {
+  res.status(status).json({ success: false, code, error })
 }
-export function validPage(value: unknown) {
-  if (value === undefined) return 1
-  return typeof value === 'string' && /^\d{1,5}$/.test(value) && Number(value) >= 1 ? Number(value) : null
+function unavailable(res: Response) {
+  fail(res, 503, 'DATABASE_UNAVAILABLE', 'Veritabanı işlemi tamamlanamadı.')
 }
+function invalid(res: Response) {
+  fail(res, 400, 'INVALID_INPUT', 'Geçersiz istek.')
+}
+export function publicSettings(rows: {setting_key: string; setting_value: string | null}[]) {
+  return Object.fromEntries(publicKeys.map(key => [key, rows.find(r => r.setting_key === key)?.setting_value ?? '']))
+}
+function safeError(value: unknown) {
+  return value ? 'Gönderim hatası; sunucu kayıtlarını kontrol edin.' : null
+}
+const search = z.string().trim().min(2).max(80).regex(/^[\p{L}\p{N}\p{M} .@+_'\-]+$/u)
 
-export function dashboardRouter(db: SupabaseClient) {
+export function createDashboardRouter(db: SupabaseClient) {
   const router = Router()
-  router.use((_req,res,next) => { res.set('Cache-Control','no-store'); next() })
-  router.get('/dashboard/settings', async (_req,res) => {
-    const {data,error} = await db.from('email_settings').select('setting_key,setting_value').in('setting_key',[...visibleSettings])
-    if(error || !data) return res.status(503).json({error:'Ayarlar alınamadı'})
-    return res.json({data:safeSettings(data)})
+  router.get('/settings', async (_req, res) => {
+    try {
+      const { data, error } = await db.from('email_settings').select('setting_key,setting_value').in('setting_key', [...publicKeys])
+      if (error) return unavailable(res)
+      const configured = await db.from('email_settings').select('setting_key').eq('setting_key', 'brevo_api_key').not('setting_value', 'is', null).neq('setting_value', '').maybeSingle()
+      if (configured.error) return unavailable(res)
+      res.json({ success: true, data: publicSettings(data ?? []), brevo_configured: !!configured.data, can_edit: res.locals.operator.role === 'admin' })
+    } catch { unavailable(res) }
   })
-  router.put('/dashboard/settings/:key', async (req,res) => {
-    if(res.locals.operator?.role !== 'admin') return res.status(403).json({error:'Yönetici yetkisi gerekli'})
-    const key=String(req.params.key), value=req.body?.value
-    if(!validSetting(key,value)) return res.status(400).json({error:'Geçersiz ayar'})
-    const {error}=await db.from('email_settings').upsert({setting_key:key,setting_value:value,updated_at:new Date().toISOString()},{onConflict:'setting_key'})
-    if(error) return res.status(503).json({error:'Ayar kaydedilemedi'})
-    return res.json({success:true})
+  router.patch('/settings/:key', async (req, res) => {
+    if (res.locals.operator.role !== 'admin') return fail(res, 403, 'FORBIDDEN', 'Ayarları yalnızca admin değiştirebilir.')
+    const key = req.params.key
+    if (!Object.prototype.hasOwnProperty.call(settingsValidators, key)) return invalid(res)
+    const schema = settingsValidators[key as keyof typeof settingsValidators]
+    if (typeof req.body?.value !== 'string' || /[\x00-\x1f\x7f]/.test(req.body.value)) return invalid(res)
+    const parsed = schema.safeParse(req.body.value)
+    if (!parsed.success) return invalid(res)
+    try {
+      const { error } = await db.from('email_settings').upsert({ setting_key: key, setting_value: parsed.data, updated_at: new Date().toISOString() }, { onConflict: 'setting_key' })
+      if (error) return unavailable(res)
+      res.json({ success: true })
+    } catch { unavailable(res) }
   })
-  router.get('/dashboard/stats', async (_req,res) => {
-    const today=new Date(); today.setUTCHours(0,0,0,0)
-    const count=(status:string)=>db.from('email_queue').select('id',{count:'exact',head:true}).eq('status',status)
-    const [pending,sent,failed,daily,last,limit]=await Promise.all([
-      count('pending'),count('sent'),count('failed'),count('sent').gte('sent_at',today.toISOString()),
-      db.from('email_queue').select('sent_at').eq('status','sent').not('sent_at','is',null).order('sent_at',{ascending:false}).limit(1).maybeSingle(),
-      db.from('email_settings').select('setting_value').eq('setting_key','daily_limit').maybeSingle()
-    ])
-    const dailyLimit=Number(limit.data?.setting_value)
-    if([pending,sent,failed,daily,last,limit].some(x=>x.error) || [pending,sent,failed,daily].some(x=>x.count===null) || !Number.isSafeInteger(dailyLimit) || dailyLimit<1)
-      return res.status(503).json({error:'Metrikler alınamadı'})
-    return res.json({data:{total_pending:pending.count,total_sent:sent.count,total_failed:failed.count,sent_today:daily.count,daily_limit:dailyLimit,last_run_at:last.data?.sent_at??null}})
+  router.get('/stats', async (_req, res) => {
+    const today = new Date()
+    today.setUTCHours(0, 0, 0, 0)
+    try {
+      const counts = ['pending','sent','failed'].map(status => db.from('email_queue').select('id', { count: 'exact', head: true }).eq('status', status))
+      const [pending, sent, failed, sentToday, last, limit] = await Promise.all([
+        ...counts,
+        db.from('email_queue').select('id', { count: 'exact', head: true }).eq('status','sent').gte('sent_at',today.toISOString()),
+        db.from('email_queue').select('sent_at').eq('status','sent').not('sent_at','is',null).order('sent_at',{ascending:false}).limit(1).maybeSingle(),
+        db.from('email_settings').select('setting_value').eq('setting_key','daily_limit').maybeSingle(),
+      ])
+      if ([pending,sent,failed,sentToday,last,limit].some(result => result.error)) return unavailable(res)
+      // Explicit casts because Promise.all contains count and single-row queries.
+      const lastRow = last.data as {sent_at?: string} | null
+      const limitRow = limit.data as {setting_value?: string} | null
+      const daily = Number(limitRow?.setting_value)
+      if (!limitRow || !Number.isSafeInteger(daily) || daily < 0 || [pending,sent,failed,sentToday].some(x => x.count === null)) return unavailable(res)
+      res.json({ success:true, data:{ total_pending:pending.count, total_sent:sent.count, total_failed:failed.count, sent_today:sentToday.count, daily_limit:daily, last_run_at:lastRow?.sent_at ?? null } })
+    } catch { unavailable(res) }
   })
-  router.get('/dashboard/queue', async (req,res) => {
-    const page=validPage(req.query.page), status=req.query.status??'all'
-    if(page===null || typeof status!=='string' || !['all','pending','sent','failed'].includes(status)) return res.status(400).json({error:'Geçersiz filtre'})
-    let q=db.from('email_queue').select('id,recipient_email,recipient_name,template_code,priority,status,attempt_count,created_at,error_message',{count:'exact'}).order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*20,page*20-1)
-    if(status!=='all') q=q.eq('status',status)
-    const {data,count,error}=await q
-    if(error || count===null || !data) return res.status(503).json({error:'Kuyruk alınamadı'})
-    return res.json({data:data.map(row=>({...row,error_message:row.error_message?'Gönderim hatası; sunucu kayıtlarını inceleyin.':null})),total:count})
+  router.get('/queue', async (req, res) => {
+    const parsed = pagination.safeParse(req.query)
+    if (!parsed.success) return invalid(res)
+    const { page, limit, status } = parsed.data
+    try {
+      let query = db.from('email_queue').select('id,recipient_email,recipient_name,template_code,priority,status,attempt_count,created_at,sent_at,error_message', { count:'exact' })
+      if (status !== 'all') query = query.eq('status',status)
+      const { data, count, error } = await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*limit,page*limit-1)
+      if (error || count === null) return unavailable(res)
+      res.json({ success:true, data:(data ?? []).map(row => ({ ...row, error_message:safeError(row.error_message) })), total:count,page,limit })
+    } catch { unavailable(res) }
   })
-  router.get('/dashboard/logs',async (_req,res)=>{
-    const {data,error}=await db.from('email_send_logs').select('id,queue_id,recipient_email,template_code,event_type,created_at').order('created_at',{ascending:false}).limit(50)
-    if(error || !data) return res.status(503).json({error:'Loglar alınamadı'})
-    return res.json({data:data.map(row=>({...row,event_data:{}}))})
+  router.get('/logs', async (_req, res) => {
+    try {
+      const { data,error } = await db.from('email_send_logs').select('id,queue_id,recipient_email,template_code,event_type,event_data,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(50)
+      if (error) return unavailable(res)
+      res.json({ success:true, data:(data ?? []).map(({event_data,...row}) => ({
+        ...row, event_data: { ...(row.event_type === 'failed' ? {error:safeError(event_data?.error ?? true)} : {}), ...(typeof event_data?.attempt === 'number' ? {attempt:event_data.attempt} : {}) },
+      })) })
+    } catch { unavailable(res) }
   })
-  router.get('/dashboard/recipients',async (req,res)=>{
-    const term=typeof req.query.q==='string'?req.query.q.trim():''
-    if(term.length<2 || term.length>100 || /[^\p{L}\p{N} .@+_-]/u.test(term)) return res.status(400).json({error:'Geçersiz arama'})
-    // Separate ilike filters avoid interpolating user input into PostgREST OR syntax.
-    const pattern='%'+term.replace(/[_%]/g,'\\$&')+'%'
-    const members=()=>db.from('members').select('id,name,email,avatar,job_title').eq('is_active',true).not('email','is',null)
-    const speakers=()=>db.from('speakers').select('id,full_name,email,image_url,title,company').not('email','is',null)
-    const [mn,me,sn,se]=await Promise.all([members().ilike('name',pattern).limit(5),members().ilike('email',pattern).limit(5),speakers().ilike('full_name',pattern).limit(5),speakers().ilike('email',pattern).limit(5)])
-    if([mn,me,sn,se].some(x=>x.error)) return res.status(503).json({error:'Alıcılar alınamadı'})
-    const unique=<T extends {id:string}>(rows:T[])=>[...new Map(rows.map(row=>[row.id,row])).values()].slice(0,5)
-    return res.json({data:[...unique([...(mn.data??[]),...(me.data??[])]).filter(m=>m.email?.trim()).map(m=>({id:m.id,name:m.name,email:m.email,type:'member',subtitle:m.job_title??'',avatar:m.avatar??null})),...unique([...(sn.data??[]),...(se.data??[])]).filter(s=>s.email?.trim()).map(s=>({id:s.id,name:s.full_name,email:s.email,type:'speaker',subtitle:[s.title,s.company].filter(Boolean).join(' · '),avatar:s.image_url??null}))]})
+  router.get('/recipients', async (req,res) => {
+    const parsed = search.safeParse(req.query.q)
+    if (!parsed.success) return invalid(res)
+    // Separate structured filters: no raw PostgREST OR interpolation.
+    const pattern = '%' + parsed.data.replace(/_/g,'\\_') + '%'
+    try {
+      const member = (field:string) => db.from('members').select('id,name,email,avatar,job_title').ilike(field,pattern).not('email','is',null).eq('is_active',true).limit(5)
+      const speaker = (field:string) => db.from('speakers').select('id,full_name,email,image_url,title,company').ilike(field,pattern).not('email','is',null).limit(5)
+      const [mn,me,sn,se] = await Promise.all([member('name'),member('email'),speaker('full_name'),speaker('email')])
+      if ([mn,me,sn,se].some(x=>x.error)) return unavailable(res)
+      const members = [...new Map([...(mn.data??[]),...(me.data??[])].map(m=>[m.id,m])).values()].slice(0,5)
+      const speakers = [...new Map([...(sn.data??[]),...(se.data??[])].map(s=>[s.id,s])).values()].slice(0,5)
+      const data: RecipientSearchResult[] = [
+        ...members.filter(m=>typeof m.email==='string' && m.email.trim()).map(m=>({id:String(m.id),name:m.name,email:m.email,type:'member' as const,subtitle:m.job_title??'',avatar:m.avatar??null})),
+        ...speakers.filter(s=>typeof s.email==='string' && s.email.trim()).map(s=>({id:String(s.id),name:s.full_name,email:s.email,type:'speaker' as const,subtitle:[s.title,s.company].filter(Boolean).join(' · '),avatar:s.image_url??null})),
+      ]
+      res.json({success:true,data})
+    } catch { unavailable(res) }
   })
   return router
 }

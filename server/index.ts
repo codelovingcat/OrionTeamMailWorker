@@ -7,13 +7,13 @@ import { queueSendRouter } from './routes/queueSend'
 import { queueEnqueueManualRouter } from './routes/queueEnqueueManual'
 import { composeHistoryRouter } from './routes/composeHistory'
 import { templatesRouter } from './routes/templates'
-import { dashboardRouter } from './routes/dashboard'
 import { queueDetailRouter } from './routes/queueDetail'
 import { supabase } from './lib/supabase'
 import { requireMailOperator, mailSendRateLimit } from './lib/mailAuthorization'
 import type { ErrorRequestHandler } from 'express'
 import { processEmailQueue } from './lib/queueWorker'
 import { requireCronSecret } from './lib/cronAuthorization'
+import { createDashboardRouter } from './routes/dashboard'
 
 
 
@@ -49,7 +49,9 @@ app.use('/api', requireMailOperator(async token => {
   }
   return data.user
 }))
+app.use('/api', (_req,res,next)=>{res.set('Cache-Control','no-store');next()})
 app.use('/api', express.json({ limit: '512kb' }))
+app.use('/api', createDashboardRouter(supabase))
 app.get('/api/session', (_req, res) => res.json({ role: res.locals.operator.role }))
 const sendLimit = mailSendRateLimit()
 app.post('/api/process-queue', sendLimit, async (_req, res) => {
@@ -59,7 +61,6 @@ app.post('/api/process-queue', sendLimit, async (_req, res) => {
 app.post('/api/compose/send', sendLimit)
 app.post('/api/queue/enqueue-manual', sendLimit)
 app.post('/api/queue/:id/send', sendLimit)
-app.use('/api', dashboardRouter(supabase))
 app.use('/api', composeSendRouter)
 app.use('/api', queueSendRouter)
 app.use('/api', queueEnqueueManualRouter)

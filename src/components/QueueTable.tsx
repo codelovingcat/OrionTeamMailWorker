@@ -2,7 +2,7 @@ import { apiFetch } from '../lib/apiFetch'
 // Mail kuyruğu tablosu — filtreleme, sayfalama, otomatik yenileme
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { readApi } from '../lib/dashboardApi'
+import { dashboardApi } from '../lib/dashboardApi'
 import { EmailQueueItem, StatusFilter } from '../lib/types'
 import StatusBadge from './StatusBadge'
 import PriorityBadge from './PriorityBadge'
@@ -31,8 +31,10 @@ function truncate(str: string, max: number): string {
   return str.length > max ? str.substring(0, max) + '…' : str
 }
 
+type QueueListItem = Pick<EmailQueueItem, 'id'|'recipient_email'|'recipient_name'|'template_code'|'priority'|'status'|'attempt_count'|'created_at'|'sent_at'|'error_message'>
+
 export default function QueueTable({ refreshTrigger }: QueueTableProps) {
-  const [items, setItems] = useState<EmailQueueItem[]>([])
+  const [items, setItems] = useState<QueueListItem[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -66,9 +68,9 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
     setError(null)
 
     try {
-      const {data,total} = await readApi<{data:EmailQueueItem[];total:number}>(`/api/dashboard/queue?page=${p}&status=${status}`)
-      setItems(data)
-      setTotal(total)
+      const result = await dashboardApi<{data:QueueListItem[];total:number}>(`/api/queue?page=${p}&limit=${PAGE_LIMIT}&status=${status}`)
+      setItems(result.data)
+      setTotal(result.total)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Veri alınamadı')
     } finally {
@@ -504,7 +506,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                 <div className="text-xs text-gray-400">— HTML Önizleme —</div>
                 <iframe
                   title="Mail detay önizleme"
-                  sandbox="allow-same-origin"
+                  sandbox="" referrerPolicy="no-referrer"
                   className="w-full min-h-[420px] bg-white rounded-xl border border-gray-200"
                   srcDoc={selectedDetail.html_content}
                 />

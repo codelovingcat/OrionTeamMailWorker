@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RefreshCw, FileText, Loader2 } from 'lucide-react'
-import { getTemplates } from '../lib/dashboardApi'
+import { dashboardApi } from '../lib/dashboardApi'
 import type { EmailTemplate } from '../lib/types'
 import TemplateCard from './TemplateCard'
 import TemplateForm from './TemplateForm'
@@ -41,9 +41,10 @@ export default function TemplatesPanel() {
     setError(null)
 
     try {
-      const data = await getTemplates()
-      const term = query.trim().toLocaleLowerCase('tr-TR')
-      setTemplates(data.filter(t => (!term || [t.template_name,t.template_code].some(v=>v.toLocaleLowerCase('tr-TR').includes(term))) && (activeFilter==='all' || t.is_active===(activeFilter==='true'))))
+      const {data} = await dashboardApi<{data:EmailTemplate[]}>('/api/templates')
+      const term = query.trim().toLocaleLowerCase('tr')
+      setTemplates(data.filter(t=>(!term || [t.template_name,t.template_code].some(v=>v.toLocaleLowerCase('tr').includes(term))) &&
+        (activeFilter === 'all' || t.is_active === (activeFilter === 'true'))))
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Şablonlar yüklenemedi'
       setError(msg)
