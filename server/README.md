@@ -35,3 +35,42 @@ Remaining: direct browser data access and browser queue worker must be removed
 under issues #2/#3. The UI gate is not a substitute for Supabase RLS. Do not
 re-enable anonymous access. Review existing sent_by foreign-key compatibility
 with the Supabase Auth user UUID before production sending.
+
+
+## General queue worker (#2)
+
+The shared database migration is owned by Community Task Manager:
+[20261104204533_email_delivery_claims.sql](https://github.com/codelovingcat/community-task-management/blob/main/supabase/migrations/20261104204533_email_delivery_claims.sql).
+Apply that reviewed migration before deploying this worker. At inspection time
+the live general queue did not yet have delivery_claim_token/delivery_claimed_at.
+The existing next_attempt_at, idempotency_key, cc_emails and status enum are reused.
+No schema changes are applied by starting the app.
+
+Only the Express server runs delivery. POST /api/process-queue uses the operator
+bearer token. GET /api/process-queue uses a separate, random CRON_SECRET (at least 43 URL-safe characters; generate 32 random bytes, e.g. openssl rand -hex 32) and must be called against the actual Express host, not a static Vite
+deployment. Configure an external scheduler every five minutes, OR set
+QUEUE_CRON_ENABLED=true on one always-on Express instance. The internal timer is
+off by default and does not run immediately on startup. Do not enable both.
+The old nonfunctional Vercel cron config is removed; no live scheduler is enabled
+by this change. Configure secrets on the hosting platform, never in Git.
+
+Manual single-row sending and batch processing share the same conditional
+database claim. Only pending, due, unclaimed jobs below retry_limit are eligible.
+Failed or claimed jobs cannot be blindly resent. A confirmed send is persisted
+before logging. Network/5xx/unknown outcome leaves a durable claim for operator
+review; 429 and pre-delivery transient failures use bounded exponential backoff.
+Do not automatically clear claims after timeout; reconciliation/visibility is #7.
+The in-process scheduler has an overlap guard; the DB conditional claim is the
+cross-process row-level protection. The daily queue quota check is conservative,
+not an atomic global quota across multiple hosts or direct compose sends.
+
+The worker only consumes email_queue; speaker_email_queue remains separate.
+Birthday delivery bookkeeping calls the existing record_birthday_email_delivery
+RPC after a confirmed send; failures must be reconciled separately without resending.
+CC is preserved on queued manual emails. Browser operational reads and settings
+still require issue #3; never re-enable anonymous access to make them work.
+
+Tests: npm run test:queue and npm run test:security. These use fake store/provider
+and never send real emails. The concurrency test checks the worker contract with a
+mock atomic claim; verify the conditional update in an isolated Postgres/Supabase
+environment before production activation.

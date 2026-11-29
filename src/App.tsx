@@ -238,7 +238,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-1.5">
             <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-            <span>Cron: her 5 dakikada çalışır</span>
+            <span>Cron: sunucu yapılandırmasına bağlı</span>
           </div>
         </div>
       </footer>

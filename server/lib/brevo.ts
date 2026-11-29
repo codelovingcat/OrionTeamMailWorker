@@ -1,7 +1,7 @@
 // Brevo API entegrasyonu — Mail gönderme işlemleri
 
 import axios, { AxiosError } from 'axios'
-import { BrevoSendPayload, BrevoSendResponse } from './types'
+import { BrevoSendPayload, BrevoSendResponse } from '../../src/lib/types'
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email'
 

@@ -3,7 +3,7 @@ import { Router } from 'express'
 import type { Request, Response } from 'express'
 import { supabase } from '../lib/supabase'
 import { loadEmailSettings } from '../lib/settingsLoader'
-import { sendEmail } from '../../src/lib/brevo'
+import { sendEmail } from '../lib/brevo'
 import { wrapWithEmailLayout } from '../../src/lib/templateEngine'
 
 const router = Router()

@@ -50,6 +50,7 @@ router.post('/queue/enqueue-manual', async (req: Request, res: Response): Promis
         html_content: body.html_content!,
       } as Record<string, string>,
 
+      cc_emails: body.cc,
       priority,
       status: 'pending',
       attempt_count: 0,
