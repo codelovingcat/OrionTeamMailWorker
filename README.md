@@ -985,13 +985,7 @@ Current development tasks and remaining work.
 
 The repository contains both frontend and backend implementations, with some operations currently accessing Supabase directly from React while other operations use the Express API.
 
-The repository also contains a Vercel Cron configuration for:
-
-```text
-/api/process-queue
-```
-
-Before relying on scheduled queue processing in a production deployment, verify that this endpoint is exposed by the deployed runtime.
+The queue scheduler runs on the Express host. See [server/README.md](server/README.md) for deployment and migration prerequisites.
 
 ---
 
@@ -1032,3 +1026,6 @@ The architecture and functionality described above reflect the current implement
 ## License
 
 A license has not yet been specified in the repository.
+
+
+**Queue deployment:** See [server/README.md](server/README.md) for the required shared database migration, server-only queue endpoint and opt-in scheduler. The Vercel cron configuration is removed because it did not route to the Express backend.
