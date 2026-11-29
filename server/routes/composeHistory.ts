@@ -43,8 +43,8 @@ composeHistoryRouter.get('/', async (req, res) => {
     .order('created_at', { ascending: false })
     .range(from, from + limit - 1)
 
-  if (error) {
-    return res.status(500).json({ error: error.message })
+  if (error || count === null) {
+    return res.status(503).json({ error: 'Geçmiş alınamadı' })
   }
 
   const rows = (data ?? []) as ManualEmailRow[]

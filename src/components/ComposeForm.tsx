@@ -97,7 +97,7 @@ export default function ComposeForm() {
           email: map['sender_email'] ?? '',
         })
       } catch {
-        // ignore
+        setError('Gönderici ayarları alınamadı')
       }
     }
 
@@ -113,7 +113,7 @@ export default function ComposeForm() {
         const data = await getTemplates()
         setTemplates(data.filter(t=>t.is_active))
       } catch (err) {
-        console.error('Şablonları yükleme hatası:', err)
+        setError(err instanceof Error ? err.message : 'Şablonlar alınamadı')
         setTemplates([])
       } finally {
         setLoadingTemplates(false)
@@ -125,24 +125,9 @@ export default function ComposeForm() {
 
 
 
- {/*} useEffect(() => {
-    const load = async () => {
-      try {
-        const resp = await apiFetch('/api/settings')
-
-        if (!resp.ok) throw new Error('Ayarlar yüklenemedi')
-        const json = (await resp.json()) as EmailSettings
-        setSenderInfo({ name: json.sender_name, email: json.sender_email })
-      } catch {
-        setSenderInfo(null)
-      }
-    }
-
-    void load()
-  }, [])*/}
 
   const canSend = useMemo(() => {
-    if (isSending) return false
+    if (isSending || !senderInfo?.email) return false
     if (toRecipients.length === 0) return false
     if (subject.trim().length === 0) return false
     if (htmlContent.trim().length === 0) return false
@@ -156,7 +141,7 @@ export default function ComposeForm() {
     }
 
     return true
-  }, [ccRecipients, htmlContent, isSending, subject, toRecipients])
+  }, [ccRecipients, htmlContent, isSending, senderInfo, subject, toRecipients])
 
   const handleClear = () => {
     setToRecipients([])

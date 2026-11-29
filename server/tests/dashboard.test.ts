@@ -34,3 +34,10 @@ test('dashboard endpoints require operator; settings writes require admin; no cr
   assert.equal(writes,1)
  }finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()))}
 })
+
+import {readdir,readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+test('browser source contains no direct Supabase table calls',async()=>{
+ async function walk(dir:string):Promise<string[]>{const entries=await readdir(dir,{withFileTypes:true});return (await Promise.all(entries.map(e=>e.isDirectory()?walk(join(dir,e.name)):Promise.resolve([join(dir,e.name)])))).flat()}
+ for(const file of (await walk('src')).filter(f=>/\.tsx?$/.test(f))){const source=await readFile(file,'utf8');assert.doesNotMatch(source,/supabase\s*\.\s*from\s*\(/,file)}
+})

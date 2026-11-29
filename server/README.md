@@ -74,3 +74,20 @@ Tests: npm run test:queue and npm run test:security. These use fake store/provid
 and never send real emails. The concurrency test checks the worker contract with a
 mock atomic claim; verify the conditional update in an isolated Postgres/Supabase
 environment before production activation.
+
+## Dashboard API (#3 / Task Manager #26)
+
+The browser uses Supabase Auth only; operational reads go through authenticated
+same-origin Express endpoints. Mail admin/operator roles may read dashboard
+statistics, queue summaries, templates, history and recipient search. Only mail
+admins may edit allowlisted non-secret settings. Provider credentials are never
+read or edited in the dashboard: manage the server-side email_settings credential
+through the authorized database administration workflow. Logs and queue lists
+omit raw provider error payloads and claim tokens; detailed reconciliation is
+server-side work. UTC daily counts match the worker, not the browser timezone.
+No RLS grants are changed. Empty results are distinct from unavailable data.
+
+Deploy only after verifying real operator roles, shared database claim columns,
+queue ownership and #4/#7 contract/concurrency gates. Do not enable both the
+Task Manager legacy worker and this worker as independent consumers. No real mail
+or live database changes were performed by the dashboard implementation.

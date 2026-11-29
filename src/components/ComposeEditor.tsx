@@ -19,6 +19,7 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop')
   const [settings, setSettings] = useState<EmailSettings | null>(null)
   const [loadingSettings, setLoadingSettings] = useState<boolean>(true)
+  const [loadError,setLoadError]=useState('')
   const [confirmClear, setConfirmClear] = useState<boolean>(false)
 
   useEffect(() => {
@@ -46,6 +47,7 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
 
         setSettings(next)
       } catch {
+        setLoadError('Önizleme ayarları alınamadı')
         setSettings(null)
       } finally {
         setLoadingSettings(false)
@@ -91,7 +93,7 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
 
       onChange(nextHtml)
     } catch {
-      // sessizce başarısız
+      setLoadError('Şablon alınamadı')
     }
   }
 
@@ -100,6 +102,7 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
 
   return (
     <div className="space-y-3">
+      {loadError && <p role="alert" className="text-red-400">{loadError}</p>}
       <div className="flex items-center gap-2">
         <button
           type="button"
