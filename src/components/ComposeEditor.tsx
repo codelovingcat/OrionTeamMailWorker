@@ -3,7 +3,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { getSettings, getTemplates } from '../lib/dashboardApi'
 import type { EmailSettings } from '../lib/types'
 import { wrapWithEmailLayout } from '../lib/templateEngine'
 
@@ -25,14 +25,7 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
     const load = async () => {
       setLoadingSettings(true)
       try {
-        const { data, error } = await supabase
-          .from('email_settings')
-          .select('setting_key, setting_value')
-
-        if (error || !data) {
-          setSettings(null)
-          return
-        }
+        const data = await getSettings()
 
         const map = data.reduce<Record<string, string>>((acc, row) => {
           acc[row.setting_key] = row.setting_value ?? ''
@@ -40,7 +33,7 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
         }, {})
 
         const next: EmailSettings = {
-          brevo_api_key: map['brevo_api_key'] ?? '',
+          brevo_api_key: '',
           sender_email: map['sender_email'] ?? '',
           sender_name: map['sender_name'] ?? '',
           daily_limit: parseInt(map['daily_limit'] ?? '300', 10),
@@ -88,15 +81,8 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
     }
 
     try {
-      const { data, error } = await supabase
-        .from('email_templates')
-        .select('html_content')
-        // Mevcut şemaya göre alan adı: template_code (repo server tarafında da template_code kullanılıyor)
-        // Eğer tabloda farklı isim varsa, tek noktadan güncellenir.
-        .eq('template_code', templateKey)
-        .maybeSingle()
-
-      if (error || !data) return
+      const data = (await getTemplates()).find(t=>t.template_code===templateKey && t.is_active)
+      if (!data) return
       const nextHtml = (data as { html_content?: string }).html_content ?? ''
 
       if (value.trim().length > 0) {

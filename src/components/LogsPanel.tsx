@@ -1,7 +1,7 @@
 // Son gönderim logları paneli — email_send_logs tablosunu gösterir
 
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { readApi } from '../lib/dashboardApi'
 import { Activity, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react'
 
 interface LogEntry {
@@ -33,15 +33,11 @@ export default function LogsPanel() {
   async function fetchLogs() {
     setLoading(true)
     setError(null)
-    const { data, error: err } = await supabase
-      .from('email_send_logs')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-    if (err) setError(err.message)
-    else setLogs((data as LogEntry[]) ?? [])
-    setLoading(false)
+    try {
+      const {data} = await readApi<{data:LogEntry[]}>('/api/dashboard/logs')
+      setLogs(data)
+    } catch (err) {setLogs([]);setError(err instanceof Error ? err.message : 'Loglar alınamadı')}
+    finally {setLoading(false)}
   }
 
   useEffect(() => {

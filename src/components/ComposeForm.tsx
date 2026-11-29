@@ -4,7 +4,7 @@ import { apiFetch } from '../lib/apiFetch'
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { getSettings, getTemplates } from '../lib/dashboardApi'
 import type { Recipient, SendResult, EmailTemplate } from '../lib/types'
 import RecipientInput from './RecipientInput'
 import ComposeEditor from './ComposeEditor'
@@ -85,11 +85,7 @@ export default function ComposeForm() {
   useEffect(() => {
     const load = async () => {
       try {
-        const { data, error } = await supabase
-          .from('email_settings')
-          .select('setting_key, setting_value')
-
-        if (error || !data) return
+        const data = await getSettings()
 
         const map = data.reduce<Record<string, string>>((acc, row) => {
           acc[row.setting_key] = row.setting_value ?? ''
@@ -114,18 +110,8 @@ export default function ComposeForm() {
     const loadTemplates = async () => {
       setLoadingTemplates(true)
       try {
-        const { data, error } = await supabase
-          .from('email_templates')
-          .select('*')
-          .eq('is_active', true)
-          .order('template_name', { ascending: true })
-
-        if (error || !data) {
-          console.error('Şablonlar yüklenemedi:', error)
-          setTemplates([])
-        } else {
-          setTemplates(data as EmailTemplate[])
-        }
+        const data = await getTemplates()
+        setTemplates(data.filter(t=>t.is_active))
       } catch (err) {
         console.error('Şablonları yükleme hatası:', err)
         setTemplates([])

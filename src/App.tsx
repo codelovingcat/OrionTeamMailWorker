@@ -2,7 +2,7 @@
 // Brevo + Supabase Email Worker Dashboard
 
 import { useState, useEffect, useCallback } from 'react'
-import { supabase } from './lib/supabaseClient'
+import { readApi } from './lib/dashboardApi'
 import { DashboardStats } from './lib/types'
 import StatsCards from './components/StatsCards'
 import ComposeForm from './components/ComposeForm'
@@ -28,6 +28,7 @@ type ActiveTab = 'dashboard' | 'compose' | 'settings' | 'templates' | 'logs'
 
 export default function App() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [statsError, setStatsError] = useState<string | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
@@ -36,68 +37,13 @@ export default function App() {
   const fetchStats = useCallback(async () => {
     setStatsLoading(true)
 
+    setStatsError(null)
     try {
-      // Bekleyen sayısı
-      const { count: pending } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending')
-
-      // Toplam gönderilen
-      const { count: sent } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'sent')
-
-      // Toplam başarısız
-      const { count: failed } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'failed')
-
-      // Bugün gönderilen
-      const todayStart = new Date()
-      todayStart.setHours(0, 0, 0, 0)
-
-      const { count: sentToday } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'sent')
-        .gte('sent_at', todayStart.toISOString())
-
-      // Son çalışma zamanı
-      const { data: lastRunData } = await supabase
-        .from('email_queue')
-        .select('sent_at')
-        .eq('status', 'sent')
-        .order('sent_at', { ascending: false })
-        .limit(1)
-        .single()
-
-      // Günlük limit
-      const { data: settingsData, error: settingsErr } = await supabase
-        .from('email_settings')
-        .select('setting_key, setting_value')
-
-      let dailyLimit = 300
-      if (!settingsErr && settingsData) {
-        const map = settingsData.reduce<Record<string, string>>((acc, row) => {
-          acc[row.setting_key] = row.setting_value ?? ''
-          return acc
-        }, {})
-        dailyLimit = parseInt(map['daily_limit'] ?? '300', 10)
-      }
-
-      setStats({
-        total_pending: pending ?? 0,
-        total_sent: sent ?? 0,
-        total_failed: failed ?? 0,
-        sent_today: sentToday ?? 0,
-        daily_limit: dailyLimit,
-        last_run_at: (lastRunData as { sent_at: string } | null)?.sent_at ?? null,
-      })
+      const { data } = await readApi<{data:DashboardStats}>('/api/dashboard/stats')
+      setStats(data)
     } catch (err) {
-      console.error('[Dashboard] Stats yüklenemedi:', err)
+      setStats(null)
+      setStatsError(err instanceof Error ? err.message : 'Metrikler alınamadı')
     } finally {
       setStatsLoading(false)
     }
@@ -193,10 +139,10 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <>
             {/* İstatistik Kartları */}
-            <StatsCards stats={stats} loading={statsLoading} />
+            {statsError ? <p role="alert" className="text-red-400">{statsError}</p> : <StatsCards stats={stats} loading={statsLoading} /> }
 
             {/* Son çalışma bilgisi */}
-            <LastRunInfo stats={stats} loading={statsLoading} />
+            {!statsError && <LastRunInfo stats={stats} loading={statsLoading} />}
 
             {/* Mail Kuyruğu Tablosu */}
             <QueueTable refreshTrigger={refreshTrigger} />

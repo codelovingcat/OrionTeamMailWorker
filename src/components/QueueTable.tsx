@@ -2,7 +2,7 @@ import { apiFetch } from '../lib/apiFetch'
 // Mail kuyruğu tablosu — filtreleme, sayfalama, otomatik yenileme
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { readApi } from '../lib/dashboardApi'
 import { EmailQueueItem, StatusFilter } from '../lib/types'
 import StatusBadge from './StatusBadge'
 import PriorityBadge from './PriorityBadge'
@@ -66,22 +66,9 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
     setError(null)
 
     try {
-      let query = supabase
-        .from('email_queue')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range((p - 1) * PAGE_LIMIT, p * PAGE_LIMIT - 1)
-
-      if (status !== 'all') {
-        query = query.eq('status', status)
-      }
-
-      const { data, count, error: qErr } = await query
-
-      if (qErr) throw new Error(qErr.message)
-
-      setItems((data as EmailQueueItem[]) ?? [])
-      setTotal(count ?? 0)
+      const {data,total} = await readApi<{data:EmailQueueItem[];total:number}>(`/api/dashboard/queue?page=${p}&status=${status}`)
+      setItems(data)
+      setTotal(total)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Veri alınamadı')
     } finally {
