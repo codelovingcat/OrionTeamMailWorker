@@ -738,23 +738,53 @@ npm install
 
 # Environment Variables
 
-The frontend uses Vite environment variables:
+Copy `.env.example` to `.env` for local development, then fill in the values
+locally. Never commit the filled file. Install dependencies with `npm ci`;
+`node_modules/` and `dist/` are generated locally and are not source files.
 
-```env
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_ANON_KEY=...
+| Variable | Location | Purpose |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | Browser build | Public Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Browser build | Public legacy anon key (or publishable key) |
+| `SUPABASE_URL` | Express host | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Express host only | Privileged server database access |
+| `CRON_SECRET` | Server scheduler only | Scheduled queue authentication (issue #2) |
+
+The browser and server must point to the same intended Supabase project.
+Set both VITE variables in the hosting build environment **before** building the
+frontend. There is no hardcoded project fallback. The service-role key, cron
+secret and Brevo key must never be prefixed with VITE_ or included in browser
+bundles. The Supabase anon/publishable key is public by design; access still
+depends on database grants and RLS.
+
+Email-specific configuration currently comes from the restricted `email_settings`
+table. Do not expose provider credentials to the browser. Keep the Brevo key
+restricted to server access (issues #2/#3).
+
+For the local Express process with Node 22+, load the ignored environment file:
+
+```bash
+node --env-file=.env --import tsx server/index.ts
 ```
 
-The Express backend requires:
+In production, configure the server variables in the hosting dashboard and
+run `npm start` after `npm ci` and `npm run build`.
 
-```env
-SUPABASE_URL=...
-SUPABASE_SERVICE_ROLE_KEY=...
-```
+## Secret scanning and incident response
 
-Do not commit real credentials, service-role keys, or provider secrets to source control.
+The Secret scanning workflow checks tracked files and scans fetched Git
+history with Gitleaks on PRs, main pushes and manual runs. Findings are
+redacted in logs. Only the known historical public Supabase anon JWT payload
+is allowlisted; never allowlist all JWTs, env files, or credentials.
 
-Email-specific configuration is loaded from the `email_settings` table.
+If a real credential is detected, revoke/rotate it at the provider first,
+update hosting environment settings, verify service health, then coordinate
+any required history cleanup with maintainers. Deleting a file in a new commit
+does not erase previous commits. Record the finding and rotation status without
+copying credential values into GitHub issues or logs.
+
+See [Gitleaks](https://github.com/gitleaks/gitleaks). Enable the secret-scan
+status check as a required check on main if branch protection is available.
 
 ---
 
@@ -808,7 +838,7 @@ http://localhost:3000
 Start the backend:
 
 ```bash
-npx tsx server/index.ts
+node --env-file=.env --import tsx server/index.ts
 ```
 
 The API server listens on:
