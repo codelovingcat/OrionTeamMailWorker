@@ -8,10 +8,10 @@ const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email'
 /**
  * HTTP status koduna göre retry yapılıp yapılamayacağını belirler.
  * 4xx → false (client hatası, retry anlamsız)
- * 5xx → true  (server hatası, retry yapılabilir)
+ * 429 → true; 5xx/network outcomes require review
  */
 export function isRetryable(status: number): boolean {
-  return status >= 500
+  return status === 429
 }
 
 /**
@@ -19,7 +19,7 @@ export function isRetryable(status: number): boolean {
  *
  * KURAL 1: brevo_template_id varsa → templateId + params gönder (htmlContent/subject yok)
  * KURAL 2: brevo_template_id yoksa → subject + htmlContent gönder
- * KURAL 3: 4xx → direkt failed, 5xx → retry yapılabilir
+ * KURAL 3: 429 → bounded retry; 5xx/network → review
  */
 export async function sendEmail(
   payload: BrevoSendPayload,
@@ -64,18 +64,17 @@ export async function sendEmail(
 
     if (axiosErr.response) {
       const status = axiosErr.response.status
-      const apiMessage = axiosErr.response.data?.message ?? 'Bilinmeyen Brevo hatası'
       const retryable = isRetryable(status)
 
-      const errorMessage = `[Brevo] HTTP ${status}: ${apiMessage}${retryable ? ' (retry yapılabilir)' : ' (retry yapılmaz)'}`
+      const errorMessage = `[Brevo] HTTP ${status}`
       throw new BrevoError(errorMessage, status, retryable)
     }
 
     // Ağ hatası (timeout, DNS vb.) → retry yapılabilir
     throw new BrevoError(
-      `[Brevo] Ağ hatası: ${axiosErr.message}`,
+      '[Brevo] Provider outcome unknown',
       0,
-      true
+      false
     )
   }
 }

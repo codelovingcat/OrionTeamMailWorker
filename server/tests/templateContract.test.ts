@@ -28,3 +28,9 @@ test('birthday personal and team templates use distinct producer names',()=>{
  assert.equal(renderQueueTemplate(template('birthday_team',['birthday_person']),{birthday_person:'Ada',birthday_person_id:'fixture',birthday_year:2026}).html,'<p>Ada</p>')
  assert.throws(()=>renderQueueTemplate(template('birthday_team',['birthday_person']),{member_name:'Deniz'}),TemplateContractError)
 })
+
+import { safeDeliveryReason } from '../lib/deliveryState'
+test('template rejection reasons remain actionable without exposing parameter values',()=>{
+  assert.equal(safeDeliveryReason('Template contract rejected: missing_parameter'),'Zorunlu şablon parametresi eksik veya geçersiz.')
+  assert.notEqual(safeDeliveryReason('Template contract rejected: secret-value'),'Template contract rejected: secret-value')
+})

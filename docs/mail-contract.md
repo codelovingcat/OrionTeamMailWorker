@@ -29,8 +29,9 @@ delivery_claimed_at; existing migration 20261104204533 is required before the
 new worker can process live jobs. No migration or sends executed.
 
 Concurrency and logging tests use a fake provider/store; Task Manager #103 checks
-the real conditional claim predicate in a disposable database. Direct manual
-send idempotency, global quota and abandoned/ambiguous claim reconciliation remain
-#7; actual hosted execution and health/scheduler readiness remain #6 and Task
-Manager #26. Do not activate the scheduler before reviewing pending jobs and
+the real conditional claim predicate in a disposable database. PR #14 adds direct manual request idempotency, durable review locks and bounded
+retry handling. Apply the reviewed manual-mail request migration after the existing
+claim migration. Distributed global quota and operator reconciliation of uncertain
+provider outcomes remain rollout limitations; actual hosted execution and
+health/scheduler readiness remain #6 and Task Manager #26. Do not activate the scheduler before reviewing pending jobs and
 applying/verifying the authoritative migration in the approved rollout.
