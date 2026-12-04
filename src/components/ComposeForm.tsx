@@ -8,6 +8,8 @@ import { dashboardApi } from '../lib/dashboardApi'
 import type { Recipient, SendResult, EmailTemplate } from '../lib/types'
 import RecipientInput from './RecipientInput'
 import ComposeEditor from './ComposeEditor'
+import SenderLogo from './SenderLogo'
+import { brandingFromSettings, type EmailBranding } from '../lib/templateEngine'
 import { Loader2, Trash2 } from 'lucide-react'
 
 
@@ -20,10 +22,7 @@ function isValidEmail(email: string): boolean {
   return EMAIL_REGEX.test(email)
 }
 
-interface SenderInfo {
-  name: string
-  email: string
-}
+type SenderInfo = EmailBranding & { email: string }
 
 type ToPayload = Array<{ email: string; name: string; type: Recipient['type'] }>
 
@@ -82,6 +81,7 @@ export default function ComposeForm() {
   const [htmlContent, setHtmlContent] = useState<string>('')
 
   const [senderInfo, setSenderInfo] = useState<SenderInfo | null>(null)
+  const [senderLoading,setSenderLoading] = useState(true)
 
   const [isSending, setIsSending] = useState<boolean>(false)
   const [sendResult, setSendResult] = useState<SendResult | null>(null)
@@ -98,8 +98,8 @@ export default function ComposeForm() {
   useEffect(() => {
     let active = true
     void dashboardApi<{data:Record<string,string>}>('/api/settings').then(({data}) => {
-      if (active) setSenderInfo({name:data.sender_name,email:data.sender_email})
-    }).catch(err => { if(active) setError(err instanceof Error ? err.message : 'Ayarlar yüklenemedi') })
+      if (active) setSenderInfo({...brandingFromSettings(data),email:data.sender_email})
+    }).catch(err => { if(active) setError(err instanceof Error ? err.message : 'Ayarlar yüklenemedi') }).finally(()=>{if(active) setSenderLoading(false)})
     void dashboardApi<{data:EmailTemplate[]}>('/api/templates').then(({data}) => {
       if(active) setTemplates(data.filter(t=>t.is_active))
     }).catch(err => { if(active) setError(err instanceof Error ? err.message : 'Şablonlar yüklenemedi') })
@@ -279,15 +279,9 @@ export default function ComposeForm() {
           <div className="text-sm font-medium text-gray-200">Gönderen</div>
           <div className="bg-gray-900 border border-gray-700 rounded-xl p-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center overflow-hidden">
-                <img
-                  src="https://vbokappwelyrvoxnkigp.supabase.co/storage/v1/object/public/Orion%20Tech%20Community/orion-tech-community-logo/1000232283.png"
-                  alt="Orion Tech Community"
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <SenderLogo url={senderInfo?.sender_logo_url} name={senderInfo?.sender_name ?? 'Community'}/>
               <div>
-                <div className="text-sm text-white font-medium">{senderInfo ? senderInfo.name : 'Yükleniyor...'}</div>
+                <div className="text-sm text-white font-medium">{senderInfo ? senderInfo.sender_name : senderLoading ? 'Yükleniyor...' : 'Gönderici bilgisi alınamadı'}</div>
                 {/*<div className="text-xs text-gray-400 font-mono">{senderInfo ? senderInfo.email : ''}</div>*/}
               </div>
             </div>
@@ -373,7 +367,7 @@ export default function ComposeForm() {
 
         <div className="space-y-2">
           <div className="text-sm font-medium text-gray-200">Mesaj *</div>
-          <ComposeEditor value={htmlContent} onChange={setHtmlContent} />
+          <ComposeEditor value={htmlContent} onChange={setHtmlContent} settings={senderInfo} loadingSettings={senderLoading} />
         </div>
 
         {error && (

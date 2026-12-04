@@ -90,3 +90,17 @@ test('invalid producer template parameters never reach provider',async()=>{
  await createQueueProcessor(store,async()=>{sends++;return {messageId:'mock'}})()
  assert.equal(sends,0);assert.deepEqual(outcomes,['failed'])
 })
+
+test('queued delivery uses the configured branding in the actual mocked provider payload',async()=>{
+ const {store}=fixture()
+ const settings=await store.settings()
+ const logo='https://assets.example.invalid/brand.png'
+ store.settings=async()=>({...settings,sender_logo_url:logo,sender_name:'Orion & Team'})
+ let captured=''
+ const result=await createQueueProcessor(store,async payload=>{captured=payload.htmlContent??'';return {messageId:'mock'}})()
+ assert.equal(result.sent,1)
+ assert.ok(captured.includes('src="'+logo+'"'))
+ assert.ok(captured.includes('Orion &amp; Team'))
+ assert.ok(captured.includes('<p>Hello</p>'))
+ assert.equal(captured.split('orion-mail-layout:v2').length-1,1)
+})
