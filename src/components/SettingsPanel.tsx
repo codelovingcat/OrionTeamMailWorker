@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { dashboardApi } from '../lib/dashboardApi'
+import SenderLogo from './SenderLogo'
 import { Settings, Save, Loader2 } from 'lucide-react'
 
 const fields = [
@@ -49,6 +50,7 @@ export default function SettingsPanel() {
       <label className="block text-sm">Brevo API anahtarı — {configured?'Tanımlı':'Tanımlı değil'}</label>
       <p className="text-xs text-gray-400">Anahtar yalnızca yetkili sunucu/veritabanı yönetimi üzerinden değiştirilir; dashboard üzerinden okunamaz veya değiştirilemez.</p>
     </div>
+    <div className="flex items-center gap-3"><SenderLogo url={values.sender_logo_url} name={values.sender_name || 'Community'}/><span className="text-xs text-gray-400">Gönderici logosu önizleme</span></div>
     {fields.map(([key,label,type])=><div key={key} className="space-y-1">
       <label className="block text-sm">{label}</label>
       {type==='toggle'? <button disabled={!canEdit||!!saving} onClick={()=>void save(key,values[key]==='true'?'false':'true')} className="rounded-lg bg-gray-900 px-4 py-2 disabled:opacity-50">{values[key]==='true'?'Etkin':'Devre dışı'}</button> :

@@ -2,48 +2,25 @@
 
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { dashboardApi } from '../lib/dashboardApi'
-import type { EmailSettings, EmailTemplate } from '../lib/types'
-type LayoutSettings = Pick<EmailSettings,'sender_name'|'sender_logo_url'|'sender_website'|'sender_address'>
-import { wrapWithEmailLayout } from '../lib/templateEngine'
+import type { EmailTemplate } from '../lib/types'
+import { wrapWithEmailLayout, type EmailBranding } from '../lib/templateEngine'
 
 interface ComposeEditorProps {
   value: string
   onChange: (html: string) => void
+  settings: EmailBranding | null
+  loadingSettings: boolean
 }
 
 type PreviewMode = 'desktop' | 'mobile'
 
-export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
+export default function ComposeEditor({ value, onChange, settings, loadingSettings }: ComposeEditorProps) {
   const [tab, setTab] = useState<'edit' | 'preview'>('edit')
   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop')
-  const [settings, setSettings] = useState<LayoutSettings | null>(null)
   const [loadError,setLoadError] = useState('')
-  const [loadingSettings, setLoadingSettings] = useState<boolean>(true)
   const [confirmClear, setConfirmClear] = useState<boolean>(false)
-
-  useEffect(() => {
-    const load = async () => {
-      setLoadingSettings(true)
-      try {
-        const {data:map} = await dashboardApi<{data:Record<string,string>}>('/api/settings')
-        const next: LayoutSettings = {
-          sender_name:map.sender_name??'',sender_logo_url:map.sender_logo_url||null,
-          sender_website:map.sender_website||null,sender_address:map.sender_address||null,
-        }
-
-        setSettings(next)
-      } catch(err) {
-        setLoadError(err instanceof Error ? err.message : 'Ayarlar yüklenemedi')
-        setSettings(null)
-      } finally {
-        setLoadingSettings(false)
-      }
-    }
-
-    void load()
-  }, [])
 
   const previewHtml = useMemo(() => {
     if (!settings) return value
@@ -238,7 +215,7 @@ export default function ComposeEditor({ value, onChange }: ComposeEditorProps) {
               </button>
             </div>
             <div className="text-xs text-gray-500">
-              {loadingSettings ? 'Gönderici ayarları yükleniyor...' : 'wrapWithEmailLayout uygulanmış önizleme'}
+              {loadingSettings ? 'Gönderici ayarları yükleniyor...' : settings ? 'Markalı gönderim önizlemesi' : 'Gönderici ayarları alınamadı; yalnızca içerik'}
             </div>
           </div>
 
