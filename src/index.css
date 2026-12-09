@@ -55,3 +55,30 @@ html {
 *, *::before, *::after {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
+
+/* Long mailbox addresses and delivery details must stay readable at every width. */
+.mail-records { table-layout: fixed; width: 100%; }
+.mail-records :is(th, td), .mail-detail { overflow-wrap: anywhere; }
+.mail-records :is(th, td) { padding-inline: clamp(.5rem, .8vw, 1rem); }
+.mail-records td > div, .mail-records td > span { max-width: 100%; }
+.queue-records th:nth-child(1) { width: 5%; }
+.queue-records th:nth-child(2) { width: 17%; }
+.queue-records th:nth-child(3) { width: 10%; }
+.queue-records th:nth-child(4) { width: 12%; }
+.queue-records th:nth-child(5) { width: 9%; }
+.queue-records th:nth-child(6) { width: 15%; }
+.queue-records th:nth-child(7) { width: 10%; }
+.queue-records th:nth-child(8) { width: 9%; }
+.queue-records th:nth-child(9) { width: 13%; }
+.history-records th:nth-child(3), .history-records th:nth-child(4) { width: 20%; }
+@media (max-width: 63.99rem) {
+  .mail-records, .mail-records tbody, .mail-records tr { display: block; }
+  .mail-records thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .mail-records tbody tr { padding: .75rem 1rem; }
+  .mail-records tbody td[data-label] { display: grid; grid-template-columns: minmax(4.8rem, 22%) minmax(0, 1fr); gap: .75rem; text-align: left; align-items: start; padding: .25rem 0; }
+  .mail-records td[data-label]::before { content: attr(data-label); font: 500 .72rem/1.45 system-ui,sans-serif; color: #9ca3af; }
+  .mail-records td[data-label] > :is(span,div) { justify-self: start; }
+  .mail-records td[colspan] { display: block; }
+  .mail-records .animate-pulse td { display: none; }
+  .mail-records .animate-pulse td:first-child { display: block; }
+}
