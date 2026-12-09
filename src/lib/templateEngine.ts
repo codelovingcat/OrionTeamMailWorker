@@ -40,7 +40,7 @@ export function brandingFromSettings(map: Record<string,string>): EmailBranding 
   }
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c))
 }
 

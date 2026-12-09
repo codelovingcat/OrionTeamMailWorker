@@ -1,0 +1,8 @@
+-- Used only after a fresh CI installation in a disposable PostgreSQL database.
+INSERT INTO private.portal_mail_config (origin) VALUES ('https://portal.example.invalid/');
+INSERT INTO public.email_settings (setting_key,setting_value) VALUES
+  ('enabled','true'),('sender_name','Fixture'),('sender_email','sender@example.invalid'),
+  ('brevo_api_key','disabled-test-provider'),('daily_limit','100'),('retry_limit','3')
+ON CONFLICT (setting_key) DO UPDATE SET setting_value=excluded.setting_value;
+INSERT INTO public.tasks (title, assignee_id, deadline)
+VALUES ('Portal integration <task>', '10000000-0000-4000-8000-000000000001', now()+interval '30 minutes');

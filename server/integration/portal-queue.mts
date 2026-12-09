@@ -1,0 +1,63 @@
+// This test starts a loopback-only Supabase REST prefix and injects a fake provider.
+// Run with the disposable PostgreSQL/PostgREST services from the integration CI job.
+import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer, request } from 'node:http'
+import { createClient } from '@supabase/supabase-js'
+
+const restPort = Number(process.env.TEST_POSTGREST_PORT || 55440)
+const proxy = createServer((incoming, outgoing) => {
+  if (!incoming.url?.startsWith('/rest/v1/')) { outgoing.writeHead(404).end(); return }
+  const target = request({hostname: '127.0.0.1', port: restPort, path: incoming.url.slice(8), method: incoming.method, headers: incoming.headers}, result => {
+    outgoing.writeHead(result.statusCode || 502, result.headers)
+    result.pipe(outgoing)
+  })
+  target.on('error', () => outgoing.writeHead(502).end())
+  incoming.pipe(target)
+})
+proxy.listen(0, '127.0.0.1')
+await once(proxy, 'listening')
+try {
+  const address = proxy.address()
+  assert.ok(address && typeof address !== 'string')
+  const origin = 'http://127.0.0.1:' + address.port
+  const header = Buffer.from(JSON.stringify({alg: 'HS256', typ: 'JWT'})).toString('base64url')
+  const claims = Buffer.from(JSON.stringify({role: 'service_role', exp: Math.floor(Date.now()/1000) + 300})).toString('base64url')
+  const signature = createHmac('sha256', 'disposable-orion-integration-test-secret-only').update(header + '.' + claims).digest('base64url')
+  const key = [header, claims, signature].join('.')
+  process.env.SUPABASE_URL = origin
+  process.env.SUPABASE_SERVICE_ROLE_KEY = key
+  const db = createClient(origin, key, {auth: {persistSession: false, autoRefreshToken: false}})
+  const { createQueueWorker } = await import('../lib/queueWorker')
+  const deliveries: string[] = []
+  const worker = () => createQueueWorker(async payload => {
+    assert.equal(payload.to[0].email, 'admin@example.invalid')
+    assert.ok(payload.htmlContent?.includes('https://portal.example.invalid/?task='))
+    assert.ok(payload.htmlContent?.includes('Portal integration &lt;task&gt;'))
+    const id = 'fixture-' + (deliveries.length + 1)
+    deliveries.push(id)
+    return {messageId: id}
+  })
+  const result = await db.from('email_queue').select('id,template_code').in('template_code',['portal_task_assigned','portal_task_reminder']).order('id')
+  assert.ifError(result.error)
+  assert.deepEqual(result.data?.map(j => j.template_code), ['portal_task_assigned', 'portal_task_reminder'])
+  for (const job of result.data!) {
+    const attempts = await Promise.all([worker()(job.id), worker()(job.id)])
+    assert.equal(attempts.reduce((total, run) => total + run.sent, 0), 1)
+    assert.equal((await worker()(job.id)).sent, 0)
+    const row = await db.from('email_queue').select('status,attempt_count,delivery_claim_token,brevo_message_id').eq('id',job.id).single()
+    assert.ifError(row.error)
+    assert.equal(row.data?.status,'sent')
+    assert.equal(row.data?.attempt_count,1)
+    assert.equal(row.data?.delivery_claim_token,null)
+    const logs = await db.from('email_send_logs').select('event_type,event_data').eq('queue_id',job.id)
+    assert.ifError(logs.error)
+    assert.deepEqual(logs.data?.map(entry => [entry.event_type,entry.event_data.messageId]), [['sent',row.data?.brevo_message_id]])
+  }
+  assert.equal(deliveries.length,2)
+  console.log('Two Task Manager notices delivered once each through real PostgREST and two concurrent workers using a fake provider.')
+} finally {
+  proxy.closeAllConnections()
+  proxy.close()
+}

@@ -72,7 +72,7 @@ async function retireDraft(payload:string){
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload)))).map(x=>x.toString(16).padStart(2,'0')).join('')
   sessionStorage.removeItem('mail-request:'+digest)
 }
-export default function ComposeForm() {
+export default function ComposeForm({ onQueued }: { onQueued: (ids: number[]) => void }) {
   const inFlight=useRef(false)
   const [toRecipients, setToRecipients] = useState<Recipient[]>([])
   const [ccRecipients, setCcRecipients] = useState<Recipient[]>([])
@@ -86,7 +86,6 @@ export default function ComposeForm() {
   const [isSending, setIsSending] = useState<boolean>(false)
   const [sendResult, setSendResult] = useState<SendResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [enqueueResult, setEnqueueResult] = useState<string | null>(null)
 
   const [templates, setTemplates] = useState<EmailTemplate[]>([])
   const [loadingTemplates, setLoadingTemplates] = useState<boolean>(true)
@@ -131,7 +130,6 @@ export default function ComposeForm() {
     setSubject('')
     setHtmlContent('')
     setSendResult(null)
-    setEnqueueResult(null)
     setError(null)
     setSelectedTemplateId(null)
   }
@@ -158,7 +156,6 @@ export default function ComposeForm() {
     setIsSending(true)
     setError(null)
     setSendResult(null)
-    setEnqueueResult(null)
 
     try {
       const toPayload: Array<{ email: string; name: string; type: Recipient['type'] }> = toRecipients.map((r) => ({
@@ -191,9 +188,13 @@ export default function ComposeForm() {
         throw new Error(data.error ?? `HTTP ${resp.status}`)
       }
 
+      if (!Array.isArray(data.queue_ids) || data.queue_ids.length !== toPayload.length ||
+          !data.queue_ids.every(id => Number.isSafeInteger(id) && id > 0)) {
+        throw new Error('Kuyruk numarası alınamadı. Aynı taslağı tekrar kontrol edin.')
+      }
       await retireDraft(payload)
       handleClear()
-      setEnqueueResult(data.message ?? 'Mail kuyruga eklendi')
+      onQueued(data.queue_ids)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kuyruğa ekleme hatası')
     } finally {
@@ -206,7 +207,6 @@ export default function ComposeForm() {
     if (!canSend || inFlight.current) return
     inFlight.current=true
 
-    setEnqueueResult(null)
 
     setIsSending(true)
 
@@ -374,9 +374,7 @@ export default function ComposeForm() {
           <div className="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{error}</div>
         )}
 
-        {enqueueResult && (
-          <div className="text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3">{enqueueResult}</div>
-        )}
+
 
         {sendResult && <SendResultPanel result={sendResult} />}
 

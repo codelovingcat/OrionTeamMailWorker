@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {producerContract,renderQueueTemplate,TemplateContractError} from '../lib/templateContract'
+import {isPortalTemplate,producerContract,renderQueueTemplate,TemplateContractError} from '../lib/templateContract'
 import type {EmailTemplate} from '../../src/lib/types'
 function template(code:string,keys:readonly string[]):EmailTemplate{
  return {id:1,template_name:code,template_code:code,subject:'Fixture '+keys.map(k=>'{{ '+k+' }}').join(' '),html_content:'<p>'+keys.map(k=>'{{'+k+'}}').join(' ')+'</p>',is_active:true,brevo_template_id:null,created_at:''}
@@ -8,6 +8,11 @@ function template(code:string,keys:readonly string[]):EmailTemplate{
 for(const [code,keys] of Object.entries(producerContract)){
  test(code+' accepts producer parameters and rejects each missing/empty parameter',()=>{
   const t=template(code,keys), params=Object.fromEntries(keys.map(k=>[k,k==='html_content'?'<b>Manual content</b>':'fixture_'+k]))
+  if (isPortalTemplate(code)) {
+    const selector = code === 'portal_ticket_confirmed' ? 'ticket' : 'task'
+    params[selector + '_id'] = '10000000-0000-4000-8000-000000000001'
+    params.portal_url = 'https://portal.example.invalid/?' + selector + '=' + params[selector + '_id']
+  }
   const rendered=renderQueueTemplate(t,params)
   for(const key of keys){
    assert.ok(rendered.html.includes(params[key]))
@@ -33,4 +38,14 @@ import { safeDeliveryReason } from '../lib/deliveryState'
 test('template rejection reasons remain actionable without exposing parameter values',()=>{
   assert.equal(safeDeliveryReason('Template contract rejected: missing_parameter'),'Zorunlu şablon parametresi eksik veya geçersiz.')
   assert.notEqual(safeDeliveryReason('Template contract rejected: secret-value'),'Template contract rejected: secret-value')
+})
+
+test('portal messages escape names and restrict links to their own task or ticket', () => {
+  const id = '10000000-0000-4000-8000-000000000001'
+  const t = {...template('portal_task_assigned', []), html_content: '<a href="{{portal_url}}">{{task_name}}</a>'}
+  const params = {task_id: id, member_name: 'Ada', task_name: 'A < B & C', deadline: '12.12.2030', portal_url: 'https://portal.example.invalid/?task=' + id}
+  assert.equal(renderQueueTemplate(t, params).html, '<a href="' + params.portal_url + '">A &lt; B &amp; C</a>')
+  for (const link of [params.portal_url + '&extra=1', 'http://portal.example.invalid/?task=' + id, params.portal_url.replace('task=', 'ticket='), 'https://name@portal.example.invalid/?task=' + id]) {
+    assert.throws(() => renderQueueTemplate(t, {...params, portal_url: link}), TemplateContractError)
+  }
 })

@@ -63,18 +63,28 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
   const [detailError, setDetailError] = useState<string | null>(null)
 
 
+  const currentListRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => currentListRequest.current?.abort(), [])
+
   const fetchData = useCallback(async (p: number, status: StatusFilter) => {
+    currentListRequest.current?.abort()
+    const request = new AbortController()
+    currentListRequest.current = request
     setLoading(true)
     setError(null)
 
     try {
-      const result = await dashboardApi<{data:QueueListItem[];total:number}>(`/api/queue?page=${p}&limit=${PAGE_LIMIT}&status=${status}`)
+      const result = await dashboardApi<{data:QueueListItem[];total:number}>(`/api/queue?page=${p}&limit=${PAGE_LIMIT}&status=${status}`, { signal: request.signal })
+      if (request.signal.aborted) return
       setItems(result.data)
       setTotal(result.total)
     } catch (err) {
+      if (request.signal.aborted) return
+      setItems([])
+      setTotal(0)
       setError(err instanceof Error ? err.message : 'Veri alınamadı')
     } finally {
-      setLoading(false)
+      if (!request.signal.aborted) setLoading(false)
     }
   }, [])
 
@@ -294,7 +304,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                   <td className="px-4 py-3.5"><div className="w-16 h-8 bg-gray-700 rounded" /></td>
                 </tr>
               ))
-            ) : items.length === 0 ? (
+            ) : error ? null : items.length === 0 ? (
               <tr>
                 <td colSpan={9} className="px-4 py-16 text-center">
                   <div className="flex flex-col items-center gap-3 text-gray-500">
