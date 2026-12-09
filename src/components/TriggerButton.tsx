@@ -23,9 +23,9 @@ export default function TriggerButton({ onComplete }: TriggerButtonProps) {
     try {
       const response = await apiFetch('/api/process-queue', { method: 'POST' })
       const res = await response.json() as WorkerResult
-      if (!response.ok || !res.success) throw new Error(res.message || 'Kuyruk işlenemedi')
+      if (typeof res.message !== 'string') throw new Error('Kuyruk işlenemedi')
       setResult(res)
-      setState('success')
+      setState(response.ok && res.success && res.failed === 0 ? 'success' : 'error')
       // Tabloyu yenile
       onComplete?.()
       // 4 saniye sonra idle'a dön
@@ -51,12 +51,12 @@ export default function TriggerButton({ onComplete }: TriggerButtonProps) {
     },
     success: {
       icon: <CheckCircle className="w-4 h-4" />,
-      label: result ? `${result.sent} mail gönderildi` : 'Tamamlandı',
+      label: result?.sent ? `${result.sent} mail gönderildi` : 'Kuyruk kontrol edildi',
       className: 'bg-emerald-600 text-white',
     },
     error: {
       icon: <AlertCircle className="w-4 h-4" />,
-      label: 'Hata oluştu',
+      label: 'Gönderim tamamlanamadı',
       className: 'bg-red-600 text-white',
     },
   }
@@ -64,7 +64,7 @@ export default function TriggerButton({ onComplete }: TriggerButtonProps) {
   const config = buttonConfig[state]
 
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="relative flex flex-col items-end gap-2">
       <button
         onClick={handleClick}
         disabled={state === 'loading'}
@@ -77,7 +77,7 @@ export default function TriggerButton({ onComplete }: TriggerButtonProps) {
       {/* Toast bildirim */}
       {(state === 'success' || state === 'error') && result && (
         <div
-          className={`text-xs px-3 py-1.5 rounded-lg max-w-xs text-right ${
+          role="status" className={`absolute z-30 top-full right-0 mt-1 w-64 max-w-[85vw] bg-gray-900 text-xs px-3 py-1.5 rounded-lg text-right ${
             state === 'success'
               ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
               : 'bg-red-500/10 text-red-400 border border-red-500/30'

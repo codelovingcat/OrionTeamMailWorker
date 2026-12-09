@@ -2,6 +2,7 @@ import type { EmailQueueItem, EmailSettings, EmailTemplate, BrevoSendPayload, Wo
 import { renderQueueTemplate, TemplateContractError } from './templateContract'
 import { wrapWithEmailLayout } from '../../src/lib/templateEngine'
 import { BrevoError } from './brevo'
+import { blocksDelivery, brevoStatusText, type BrevoStatus } from '../../src/lib/brevoStatus'
 
 export type ClaimedJob = EmailQueueItem & { delivery_claim_token: string; cc_emails?: unknown; next_attempt_at: string }
 export type QueueOutcome = 'sent' | 'failed' | 'retry' | 'uncertain' | 'skipped'
@@ -16,7 +17,7 @@ export interface QueueStore {
 }
 type Deliver = (payload: BrevoSendPayload, key: string) => Promise<{ messageId: string }>
 
-export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
+export function createQueueProcessor(store: QueueStore, deliver: Deliver, checkConnection?: (key: string) => Promise<BrevoStatus>) {
   async function settle(job: ClaimedJob, outcome: Exclude<QueueOutcome, 'skipped'>, reason?: string, messageId?: string): Promise<QueueOutcome> {
     try {
       await store.finish(job, outcome, reason, messageId)
@@ -31,7 +32,7 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
     return outcome
   }
 
-  async function process(item: EmailQueueItem, settings: EmailSettings): Promise<QueueOutcome> {
+  async function process(item: EmailQueueItem, settings: EmailSettings, onAuthFailure: () => void): Promise<QueueOutcome> {
     const job = await store.claim(item, settings.retry_limit)
     if (!job) return 'skipped'
     let payload: BrevoSendPayload
@@ -67,6 +68,7 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
       if (!(err instanceof BrevoError) || err.statusCode < 400 || err.statusCode === 408 || err.statusCode >= 500) {
         return settle(job, 'uncertain', 'Provider outcome unknown; review required')
       }
+      if (err.statusCode === 401) onAuthFailure()
       if (err.statusCode === 429 && job.attempt_count < settings.retry_limit) {
         return settle(job, 'retry', 'Provider rate limit')
       }
@@ -92,14 +94,20 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver) {
       const items = await store.candidates(Math.max(0, limit), settings.retry_limit, id)
       if (limit <= 0) return { success: false, sent, failed, skipped, message: 'Günlük limit doldu' }
       if (id !== undefined && !items.length) return { success: false, sent, failed, skipped: 1, message: 'Mail bulunamadı veya gönderime uygun değil' }
-      for (const item of items) {
+      if (items.length && checkConnection) {
+        const check = await checkConnection(settings.brevo_api_key)
+        if (blocksDelivery(check)) return { success: false, sent, failed, skipped: items.length, message: brevoStatusText[check] + ' Bu işlemde Brevo’ya ileti gönderilmedi.' }
+      }
+      let authFailed = false
+      for (const [index, item] of items.entries()) {
         if (await store.remainingQuota(settings.daily_limit) <= 0) { skipped++; continue }
-        const outcome = await process(item, settings)
+        const outcome = await process(item, settings, () => { authFailed = true })
         if (outcome === 'sent') sent++
         else if (outcome === 'skipped') skipped++
         else { failed++; if (outcome === 'uncertain') uncertain++ }
+        if (authFailed) return { success: false, sent, failed, skipped: skipped + items.length - index - 1, message: brevoStatusText.auth_rejected }
       }
-      return { success: uncertain === 0 && (id === undefined || sent === 1), sent, failed, skipped,
+      return { success: failed === 0 && (id === undefined || sent === 1), sent, failed, skipped,
         message: items.length ? `Gönderilen: ${sent}, hata/tekrar: ${failed}, atlanan: ${skipped}, inceleme: ${uncertain}` : 'İşlenecek mail yok.' }
     } catch {
       console.error('[queue] processing failed')

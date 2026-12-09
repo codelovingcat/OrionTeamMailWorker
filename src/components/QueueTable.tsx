@@ -11,6 +11,7 @@ import { ChevronLeft, ChevronRight, RefreshCw, Loader2, Inbox, AlertTriangle, Se
 
 interface QueueTableProps {
   refreshTrigger?: number
+  onAttempt?: () => void
 }
 
 const PAGE_LIMIT = 20
@@ -27,13 +28,9 @@ function formatDate(dateStr: string | null): string {
   })
 }
 
-function truncate(str: string, max: number): string {
-  return str.length > max ? str.substring(0, max) + '…' : str
-}
-
 type QueueListItem = { delivery_state?:string; delivery_claimed_at?:string|null; next_attempt_at?:string|null; last_attempt_at?:string|null; brevo_message_id?:string|null } & Pick<EmailQueueItem, 'id'|'recipient_email'|'recipient_name'|'template_code'|'priority'|'status'|'attempt_count'|'created_at'|'sent_at'|'error_message'>
 
-export default function QueueTable({ refreshTrigger }: QueueTableProps) {
+export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProps) {
   const [items, setItems] = useState<QueueListItem[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -55,6 +52,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
     recipient_email: string
     recipient_name: string | null
     subject: string
+    brevo_message_id: string | null
     html_content: string
   }
 
@@ -107,16 +105,15 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
         throw new Error(data.error ?? 'Mail gönderilemedi')
       }
 
-      console.log('[QueueTable] Mail gönderildi:', data)
 
-      // Listesini yenile
-      await fetchData(page, statusFilter)
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Bilinmeyen hata'
       setSendError(errorMsg)
       console.error('[QueueTable] Gönderim hatası:', errorMsg)
     } finally {
       setSendingId(null)
+      if (onAttempt) onAttempt()
+      else void fetchData(page, statusFilter)
     }
   }
 
@@ -224,7 +221,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
 
         <div className="flex items-center gap-2">
           {/* Filtre sekmeleri */}
-          <div className="flex items-center bg-gray-900 rounded-xl p-1 gap-0.5">
+          <div className="flex flex-wrap min-w-0 items-center bg-gray-900 rounded-xl p-1 gap-0.5">
             {filterTabs.map((tab) => (
               <button
                 key={tab.key}
@@ -264,6 +261,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
         </div>
       )}
 
+      {detailError && !selectedDetail && <p role="alert" className="m-4 text-sm text-red-300">{detailError}</p>}
       {/* Gönderim hatası durumu */}
       {sendError && (
         <div className="flex items-center gap-2 m-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
@@ -273,18 +271,18 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
       )}
 
       {/* Tablo */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="min-w-0">
+        <table className="mail-records queue-records w-full text-sm" aria-label="Mail kuyruğu">
           <thead>
             <tr className="border-b border-gray-700 bg-gray-900/50">
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-16">ID</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Alıcı Email</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">İsim</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Template</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">Öncelik</th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">İsim</th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Şablon</th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Öncelik</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Durum</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Deneme</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider hidden xl:table-cell">Tarih</th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Deneme sayısı</th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Oluşturulma</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">İşlem</th>
             </tr>
           </thead>
@@ -295,12 +293,12 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                 <tr key={i} className="animate-pulse">
                   <td className="px-4 py-3.5"><div className="w-8 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-36 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5 hidden md:table-cell"><div className="w-24 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-4 py-3.5"><div className="w-24 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-28 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5 hidden lg:table-cell"><div className="w-16 h-5 bg-gray-700 rounded-full" /></td>
+                  <td className="px-4 py-3.5"><div className="w-16 h-5 bg-gray-700 rounded-full" /></td>
                   <td className="px-4 py-3.5"><div className="w-20 h-5 bg-gray-700 rounded-full" /></td>
-                  <td className="px-4 py-3.5 hidden sm:table-cell"><div className="w-8 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5 hidden xl:table-cell"><div className="w-32 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-4 py-3.5"><div className="w-8 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-4 py-3.5"><div className="w-32 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-16 h-8 bg-gray-700 rounded" /></td>
                 </tr>
               ))
@@ -323,56 +321,46 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                     item.status === 'failed' ? 'bg-red-500/5' : ''
                   }`}
                 >
-                  <td className="px-4 py-3.5 text-gray-500 font-mono text-xs">
+                  <td data-label="Kuyruk no" className="px-4 py-3.5 text-gray-500 font-mono text-xs">
                     #{item.id}
                   </td>
-                  <td className="px-4 py-3.5 text-gray-200 font-medium">
-                    {truncate(item.recipient_email, 30)}
+                  <td data-label="Alıcı e-posta" className="px-4 py-3.5 text-gray-200 font-medium">
+                    {item.recipient_email}
                   </td>
-                  <td className="px-4 py-3.5 text-gray-400 hidden md:table-cell">
-                    {item.recipient_name ? truncate(item.recipient_name, 20) : <span className="text-gray-600">—</span>}
+                  <td data-label="İsim" className="px-4 py-3.5 text-gray-400">
+                    {item.recipient_name ? item.recipient_name : <span className="text-gray-600">—</span>}
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td data-label="Şablon" className="px-4 py-3.5">
                     <span className="font-mono text-xs text-indigo-300 bg-indigo-500/10 px-2 py-1 rounded-lg">
                       {item.template_code}
                     </span>
                   </td>
-                  <td className="px-4 py-3.5 hidden lg:table-cell">
+                  <td data-label="Öncelik" className="px-4 py-3.5">
                     <PriorityBadge priority={item.priority} />
                   </td>
-                  <td className="px-4 py-3.5">
-                    {/* Hatalı satırlarda tooltip ile hata mesajı */}
-                    {item.error_message ? (
-                      <div className="group relative inline-flex">
-                        <StatusBadge status={item.status} />
-                        <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block z-10 w-64">
-                          <div className="bg-gray-900 border border-red-500/30 rounded-lg p-2.5 text-xs text-red-300 shadow-xl">
-                            <p className="font-semibold mb-1 text-red-400">Hata Detayı:</p>
-                            <p className="leading-relaxed break-words">{item.error_message}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
+                  <td data-label="Durum" className="px-4 py-3.5">
+                    <div>
                       <StatusBadge status={item.status} />
-                    )}
+                      {item.error_message && <p className="mt-1 text-xs text-red-300">{item.error_message}</p>}
+                    </div>
                   </td>
-                  <td className="px-4 py-3.5 text-center hidden sm:table-cell">
+                  <td data-label="Deneme sayısı" className="px-4 py-3.5 text-center">
                     <span className={`text-sm font-medium ${
                       item.attempt_count > 0 ? 'text-orange-400' : 'text-gray-500'
                     }`}>
                       {item.attempt_count}
                       {item.last_attempt_at && <span className="block text-xs text-gray-400">{formatDate(item.last_attempt_at)}</span>}
-                      {item.brevo_message_id && <span className="block max-w-36 truncate text-xs" title={item.brevo_message_id}>ID: {item.brevo_message_id}</span>}
+
                       {item.delivery_state === 'review' && <span className="block text-amber-400 text-xs">İnceleme gerekli</span>}
                       {item.delivery_state === 'processing' && <span className="block text-blue-400 text-xs">İşleniyor</span>}
                       {item.delivery_state === 'retry_wait' && <span className="block text-gray-400 text-xs">Retry: {formatDate(item.next_attempt_at ?? null)}</span>}
                     </span>
                   </td>
-                  <td className="px-4 py-3.5 text-gray-500 text-xs hidden xl:table-cell whitespace-nowrap">
+                  <td data-label="Oluşturulma" className="px-4 py-3.5 text-gray-500 text-xs">
                     {formatDate(item.created_at)}
                   </td>
-                  <td className="px-4 py-3.5">
-                    <div className="flex items-center gap-1.5">
+                  <td data-label="İşlemler" className="px-4 py-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {item.status === 'pending' && !item.delivery_claimed_at && item.delivery_state !== 'retry_wait' ? (
                         <button
                           onClick={() => handleSendEmail(item.id)}
@@ -470,7 +458,7 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
       {/* Detail Modal */}
       {selectedDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-5xl bg-gray-900 border border-gray-700 rounded-2xl overflow-hidden">
+          <div className="mail-detail w-full max-w-5xl max-h-[90dvh] overflow-y-auto bg-gray-900 border border-gray-700 rounded-2xl">
             <div className="flex items-center justify-between gap-3 p-4 border-b border-gray-700">
               <div className="flex items-center gap-2">
                 <span className="text-white font-semibold">📧 Mail Detayı</span>
@@ -510,6 +498,11 @@ export default function QueueTable({ refreshTrigger }: QueueTableProps) {
                   )}
                 </div>
 
+                {selectedDetail.brevo_message_id && <div className="mt-3">
+                  <p className="text-xs text-gray-400">Brevo gönderim kimliği</p>
+                  <p className="text-xs font-mono text-gray-200">{selectedDetail.brevo_message_id}</p>
+                  <p className="text-xs text-gray-400">Brevo’nun isteği kabul ettiğinde verdiği takip numarası.</p>
+                </div>}
                 {selectedDetail.error_message && (
                   <div className="mt-3">
                     <div className="text-xs text-red-300">Hata</div>

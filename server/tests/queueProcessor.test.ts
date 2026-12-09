@@ -104,3 +104,20 @@ test('queued delivery uses the configured branding in the actual mocked provider
  assert.ok(captured.includes('<p>Hello</p>'))
  assert.equal(captured.split('orion-mail-layout:v2').length-1,1)
 })
+
+test('confirmed provider auth failure leaves the queue unclaimed and sends nothing', async () => {
+  const {store,outcomes}=fixture()
+  let claims=0, sends=0
+  store.claim=async()=>{claims++;throw Error('must not claim')}
+  const result=await createQueueProcessor(store,async()=>{sends++; return {messageId:'mock'}},async()=>'ip_blocked')()
+  assert.equal(result.success,false);assert.equal(result.skipped,1);assert.equal(result.failed,0)
+  assert.equal(claims,0);assert.equal(sends,0);assert.deepEqual(outcomes,[])
+})
+test('an SMTP API 401 stops the batch even if the prior account check succeeded', async () => {
+  const {store,outcomes}=fixture()
+  const [job]=await store.candidates(10,3)
+  store.candidates=async()=>[job,{...job,id:2}]
+  const result=await createQueueProcessor(store,async()=>{throw new BrevoError('mock',401,false)},async()=>'connected')()
+  assert.equal(result.success,false);assert.equal(result.failed,1);assert.equal(result.skipped,1)
+  assert.deepEqual(outcomes,['failed'])
+})
