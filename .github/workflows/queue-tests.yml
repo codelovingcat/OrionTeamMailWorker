@@ -1,0 +1,70 @@
+name: Queue worker checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  queue-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run audit:deps
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://example.invalid
+          VITE_SUPABASE_ANON_KEY: mock-public-key
+
+  portal-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-ci
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: disposable-ci
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: codelovingcat/community-task-management
+          ref: c076faa46dd27dc0569f879a499ad4ae8bf857b7
+          path: task-manager
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install the Task Manager schema and synthetic records
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f task-manager/tests/helpers/supabase-auth.sql
+          node task-manager/scripts/database-plan.mjs --fresh | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -f task-manager/tests/helpers/admin-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f server/integration/portal-fixture.sql
+      - name: Start local PostgREST
+        run: |
+          docker run -d --network host --name portal-postgrest \
+            -e PGRST_DB_URI=postgres://postgres:disposable-ci@127.0.0.1:5432/postgres \
+            -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=55440 \
+            -e PGRST_JWT_SECRET=disposable-orion-integration-test-secret-only postgrest/postgrest:v14.2
+          curl --fail --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:55440/ -o /dev/null
+      - name: Check concurrent delivery and stored outcomes
+        run: node --import ./server/tests/noExternalNetwork.mjs --import tsx server/integration/portal-queue.mts

@@ -2,7 +2,7 @@
 // Brevo + Supabase Email Worker Dashboard
 
 import { useState, useEffect, useCallback } from 'react'
-import { supabase } from './lib/supabaseClient'
+import { dashboardApi } from './lib/dashboardApi'
 import { DashboardStats } from './lib/types'
 import StatsCards from './components/StatsCards'
 import ComposeForm from './components/ComposeForm'
@@ -29,75 +29,22 @@ type ActiveTab = 'dashboard' | 'compose' | 'settings' | 'templates' | 'logs'
 export default function App() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState<string | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
+  const [queueReceipt, setQueueReceipt] = useState<number[]>([])
   const [refreshing, setRefreshing] = useState(false)
 
   const fetchStats = useCallback(async () => {
     setStatsLoading(true)
 
+    setStatsError(null)
     try {
-      // Bekleyen sayısı
-      const { count: pending } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending')
-
-      // Toplam gönderilen
-      const { count: sent } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'sent')
-
-      // Toplam başarısız
-      const { count: failed } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'failed')
-
-      // Bugün gönderilen
-      const todayStart = new Date()
-      todayStart.setHours(0, 0, 0, 0)
-
-      const { count: sentToday } = await supabase
-        .from('email_queue')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'sent')
-        .gte('sent_at', todayStart.toISOString())
-
-      // Son çalışma zamanı
-      const { data: lastRunData } = await supabase
-        .from('email_queue')
-        .select('sent_at')
-        .eq('status', 'sent')
-        .order('sent_at', { ascending: false })
-        .limit(1)
-        .single()
-
-      // Günlük limit
-      const { data: settingsData, error: settingsErr } = await supabase
-        .from('email_settings')
-        .select('setting_key, setting_value')
-
-      let dailyLimit = 300
-      if (!settingsErr && settingsData) {
-        const map = settingsData.reduce<Record<string, string>>((acc, row) => {
-          acc[row.setting_key] = row.setting_value ?? ''
-          return acc
-        }, {})
-        dailyLimit = parseInt(map['daily_limit'] ?? '300', 10)
-      }
-
-      setStats({
-        total_pending: pending ?? 0,
-        total_sent: sent ?? 0,
-        total_failed: failed ?? 0,
-        sent_today: sentToday ?? 0,
-        daily_limit: dailyLimit,
-        last_run_at: (lastRunData as { sent_at: string } | null)?.sent_at ?? null,
-      })
+      const result = await dashboardApi<{data:DashboardStats}>('/api/stats')
+      setStats(result.data)
     } catch (err) {
-      console.error('[Dashboard] Stats yüklenemedi:', err)
+      setStats(null)
+      setStatsError(err instanceof Error ? err.message : 'İstatistikler alınamadı')
     } finally {
       setStatsLoading(false)
     }
@@ -190,10 +137,17 @@ export default function App() {
 
       {/* Ana içerik */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {queueReceipt.length > 0 && (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-950 p-3 text-sm text-emerald-200">
+            <span>Kuyruğa eklendi. {queueReceipt.map(id => '#' + id).join(', ')}</span>
+            {activeTab !== 'dashboard' && <button onClick={() => setActiveTab('dashboard')} className="underline">Kuyruğu görüntüle</button>}
+            <button onClick={() => setQueueReceipt([])} className="ml-auto underline">Kapat</button>
+          </div>
+        )}
         {activeTab === 'dashboard' && (
           <>
             {/* İstatistik Kartları */}
-            <StatsCards stats={stats} loading={statsLoading} />
+            {statsError ? <div role="alert" className="text-red-400">{statsError}</div> : <StatsCards stats={stats} loading={statsLoading} />}
 
             {/* Son çalışma bilgisi */}
             <LastRunInfo stats={stats} loading={statsLoading} />
@@ -205,7 +159,7 @@ export default function App() {
 
         {activeTab === 'compose' && (
           <>
-            <ComposeForm />
+            <ComposeForm onQueued={ids => { setQueueReceipt(ids); handleWorkerComplete() }} />
             <div className="mt-6">
               <MailHistoryTable />
             </div>
@@ -222,7 +176,7 @@ export default function App() {
         )}
 
         {activeTab === 'settings' && (
-          <div className="max-w-5x1 mx-auto grig grig-cols-2 gap-6">
+          <div className="max-w-5xl mx-auto grid gap-6">
             <SettingsPanel />
           </div>
         )}
@@ -238,7 +192,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-1.5">
             <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-            <span>Cron: her 5 dakikada çalışır</span>
+            <span>Cron: sunucu yapılandırmasına bağlı</span>
           </div>
         </div>
       </footer>
