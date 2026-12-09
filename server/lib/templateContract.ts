@@ -1,11 +1,18 @@
 import type { EmailTemplate } from '../../src/lib/types'
-import { renderSubject, renderTemplate } from '../../src/lib/templateEngine'
+import { escapeHtml, renderSubject, renderTemplate } from '../../src/lib/templateEngine'
 
 // Observed producer contract, aligned with Task Manager #103 and its SQL triggers.
 // Additional active templates still need every placeholder defined in their own content.
+export function isPortalTemplate(code: string): boolean {
+  return code === 'portal_task_assigned' || code === 'portal_task_reminder' || code === 'portal_ticket_confirmed'
+}
+
 export const producerContract: Readonly<Record<string, readonly string[]>> = {
   welcome_member: ['member_name','join_date'],
   task_assigned: ['member_name','task_name','deadline'],
+  portal_task_assigned: ['member_name', 'task_name', 'deadline', 'task_id', 'portal_url'],
+  portal_task_reminder: ['member_name', 'task_name', 'deadline', 'task_id', 'portal_url'],
+  portal_ticket_confirmed: ['member_name', 'event_name', 'ticket_id', 'portal_url'],
   area_member: ['member_name','area_name'],
   member_area_assigned: ['member_name','area_name'],
   department_member: ['member_name','department_name'],
@@ -41,7 +48,19 @@ export function renderQueueTemplate(template: EmailTemplate, params: unknown) {
   }
   const subject=renderSubject(template.subject,normalized)
   if(!subject.trim() || /[\r\n\x00]/.test(subject)) throw new TemplateContractError('invalid_subject')
-  const html=renderTemplate(template.html_content,normalized)
+  let htmlParams = normalized
+  if (isPortalTemplate(template.template_code)) {
+    const selector = template.template_code === 'portal_ticket_confirmed' ? 'ticket' : 'task'
+    const id = normalized[selector + '_id']
+    let url: URL
+    try { url = new URL(normalized.portal_url) } catch { throw new TemplateContractError('invalid_template') }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ||
+        url.protocol !== 'https:' || url.port || normalized.portal_url !== url.origin + '/?' + selector + '=' + id) {
+      throw new TemplateContractError('invalid_template')
+    }
+    htmlParams = Object.fromEntries(Object.entries(normalized).map(([key, value]) => [key, escapeHtml(value)]))
+  }
+  const html=renderTemplate(template.html_content,htmlParams)
   if(!html.trim()) throw new TemplateContractError('invalid_template')
   return {subject,html}
 }

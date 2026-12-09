@@ -35,3 +35,15 @@ claim migration. Distributed global quota and operator reconciliation of uncerta
 provider outcomes remain rollout limitations; actual hosted execution and
 health/scheduler readiness remain #6 and Task Manager #26. Do not activate the scheduler before reviewing pending jobs and
 applying/verifying the authoritative migration in the approved rollout.
+
+## Portal notices
+
+The Task Manager migration `20261209115243_portal_mail_queue.sql` adds three
+local templates: `portal_task_assigned`, `portal_task_reminder` and
+`portal_ticket_confirmed`. The worker calls `claim_portal_mail` with the queue
+ID, expected attempt, retry limit and a new claim token. An empty result means
+the message was superseded, claimed elsewhere or is not due. Do not fall back
+to the generic claim if the procedure is missing. After a successful claim,
+normal quota, provider, retry and logging behavior applies. A task or ticket
+selector is validated before rendering, and portal values are HTML-escaped.
+Existing `task_assigned` and manual HTML messages keep their original contract.

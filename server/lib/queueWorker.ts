@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { loadEmailSettings } from './settingsLoader'
 import { sendEmail } from './brevo'
 import { createQueueProcessor, type QueueStore } from './queueProcessor'
+import { isPortalTemplate } from './templateContract'
 import { retryDelayMs } from './deliveryState'
 import type { EmailQueueItem, EmailTemplate } from '../../src/lib/types'
 
@@ -34,6 +35,13 @@ const store: QueueStore = {
     return Math.max(0, limit - sent.count - claimed.count)
   },
   async claim(item, retryLimit) {
+    if (isPortalTemplate(item.template_code)) {
+      const { data, error } = await supabase.rpc('claim_portal_mail', {
+        p_queue_id: item.id, p_attempt: item.attempt_count, p_retry_limit: retryLimit, p_token: randomUUID(),
+      }).maybeSingle()
+      if (error) throw new Error('Portal queue claim failed')
+      return data as Awaited<ReturnType<QueueStore['claim']>>
+    }
     const now = new Date().toISOString()
     const { data, error } = await supabase.from('email_queue').update({
       delivery_claim_token: randomUUID(), delivery_claimed_at: now,
@@ -92,4 +100,8 @@ const store: QueueStore = {
   },
 }
 
-export const processEmailQueue = createQueueProcessor(store, sendEmail)
+export function createQueueWorker(deliver: typeof sendEmail) {
+  return createQueueProcessor(store, deliver)
+}
+
+export const processEmailQueue = createQueueWorker(sendEmail)

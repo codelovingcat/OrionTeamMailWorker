@@ -32,6 +32,7 @@ export default function App() {
   const [statsError, setStatsError] = useState<string | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
+  const [queueReceipt, setQueueReceipt] = useState<number[]>([])
   const [refreshing, setRefreshing] = useState(false)
 
   const fetchStats = useCallback(async () => {
@@ -136,6 +137,13 @@ export default function App() {
 
       {/* Ana içerik */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {queueReceipt.length > 0 && (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-950 p-3 text-sm text-emerald-200">
+            <span>Kuyruğa eklendi. {queueReceipt.map(id => '#' + id).join(', ')}</span>
+            {activeTab !== 'dashboard' && <button onClick={() => setActiveTab('dashboard')} className="underline">Kuyruğu görüntüle</button>}
+            <button onClick={() => setQueueReceipt([])} className="ml-auto underline">Kapat</button>
+          </div>
+        )}
         {activeTab === 'dashboard' && (
           <>
             {/* İstatistik Kartları */}
@@ -151,7 +159,7 @@ export default function App() {
 
         {activeTab === 'compose' && (
           <>
-            <ComposeForm />
+            <ComposeForm onQueued={ids => { setQueueReceipt(ids); handleWorkerComplete() }} />
             <div className="mt-6">
               <MailHistoryTable />
             </div>
@@ -168,7 +176,7 @@ export default function App() {
         )}
 
         {activeTab === 'settings' && (
-          <div className="max-w-5x1 mx-auto grig grig-cols-2 gap-6">
+          <div className="max-w-5xl mx-auto grid gap-6">
             <SettingsPanel />
           </div>
         )}

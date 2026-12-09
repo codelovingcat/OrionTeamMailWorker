@@ -9,6 +9,7 @@ export function deliveryState(row:{status:string;delivery_claimed_at?:string|nul
 export function safeDeliveryReason(value:unknown){
   if(typeof value!=='string'||!value)return null
   const reasons:Record<string,string>={
+    'Portal notice superseded':'Görev veya etkinlik kaydı değiştiği için bildirim iptal edildi.',
     'Active template not found':'Aktif şablon bulunamadı.',
     'Invalid CC data':'CC alıcı bilgileri geçersiz.',
     'Preparation failed before delivery':'Gönderim öncesi hazırlık hatası.',
