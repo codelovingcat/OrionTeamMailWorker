@@ -13,3 +13,15 @@ Render My Workspace: OrionMailWorker (web service, Free), https://orionmailworke
 
 ## CI and security
 `npm ci`, `npm run typecheck` (strict TypeScript, frontend and backend/tests), `npm run lint` (project-specific AST security rules; no general formatting/style gate), `npm test` (all isolated suites; preload blocks non-loopback socket connections), `npm run audit:deps` (high/critical npm advisories fail), and `npm run build` with dummy public env. Secret scanning remains separate. Review moderate/low advisory output as well. Configure required checks on upstream before releases. Dependabot creates weekly npm and GitHub Actions updates; review advisories, lockfile and regression tests, never auto-merge risky major upgrades. No live credentials in CI.
+
+## Deploying while the legacy Free service is suspended
+
+The upstream main branch includes the secured routes as of December 9, 2026 (merge b2d47cc). Both static dashboards built that commit. A suspended Free web service cannot build a new deployment. Resuming it would expose its previous artifact first.
+
+The release configuration in `infra/render-mail-release.yaml` creates one Free web service from upstream main. It leaves the suspended service, database privileges and queue records unchanged. Render resolves four environment references within the workspace. Only the two public Vite variables are available to the frontend. There is no additional scheduler or database. Pull-request previews are disabled.
+
+Inspect the infrastructure plan before applying it. After deployment, compare the live commit with upstream main. Confirm that `GET /health` and `GET /ready` return HTTP 200 JSON and that unsigned `GET /api/session` returns HTTP 401 JSON. Open an actual operator session and verify the queue. Change the static dashboard destination only after the new origin has passed these checks. Keep both schedulers disabled until the ten older jobs have been reviewed. Never use a delivery endpoint for a health check.
+
+### 2026-12-09 release
+
+The secured [mail dashboard](https://orion-community-mail-bcze.onrender.com/) runs upstream main on the new Free instance. Its first live deploy was `dep-dccm34tbedkc73eni21g` from `b2d47cc3a82d7acc4db6c06958c3b58d7f2ce70e`. Public checks returned 200 JSON on `/health` and `/ready` and 401 JSON on unsigned `/api/session`. The old Express instance remains suspended. The two static dashboard names point at the secured home page without carrying session fragments. Both schedulers stay disabled while the ten older pending messages are reviewed.
