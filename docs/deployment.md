@@ -21,3 +21,7 @@ The upstream main branch includes the secured routes as of December 9, 2026 (mer
 The release configuration in `infra/render-mail-release.yaml` creates one Free web service from upstream main. It leaves the suspended service, database privileges and queue records unchanged. Render resolves four environment references within the workspace. Only the two public Vite variables are available to the frontend. There is no additional scheduler or database. Pull-request previews are disabled.
 
 Inspect the infrastructure plan before applying it. After deployment, compare the live commit with upstream main. Confirm that `GET /health` and `GET /ready` return HTTP 200 JSON and that unsigned `GET /api/session` returns HTTP 401 JSON. Open an actual operator session and verify the queue. Change the static dashboard destination only after the new origin has passed these checks. Keep both schedulers disabled until the ten older jobs have been reviewed. Never use a delivery endpoint for a health check.
+
+### 2026-12-09 release
+
+The secured [mail dashboard](https://orion-community-mail-bcze.onrender.com/) runs upstream main on the new Free instance. Its first live deploy was `dep-dccm34tbedkc73eni21g` from `b2d47cc3a82d7acc4db6c06958c3b58d7f2ce70e`. Public checks returned 200 JSON on `/health` and `/ready` and 401 JSON on unsigned `/api/session`. The old Express instance remains suspended. The two static dashboard names point at the secured home page without carrying session fragments. Both schedulers stay disabled while the ten older pending messages are reviewed.
