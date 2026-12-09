@@ -2,6 +2,8 @@ import { manualPayloadSchema } from '../lib/manualPayload'
 import { Router } from 'express'
 import { supabase } from '../lib/supabase'
 import { loadEmailSettings } from '../lib/settingsLoader'
+import { blocksDelivery, brevoStatusText } from '../../src/lib/brevoStatus'
+import { checkBrevoConnection } from '../lib/brevoConnection'
 import { sendEmail, BrevoError } from '../lib/brevo'
 import { wrapWithEmailLayout } from '../../src/lib/templateEngine'
 import { manualRequest } from '../lib/manualIdempotency'
@@ -13,6 +15,8 @@ router.post('/compose/send',async(req,res)=>{
   await manualRequest(req,res,supabase,'send',body,async(_identity,checkpoint)=>{
     const settings=await loadEmailSettings(supabase)
     if(!settings.enabled) return {status:503,body:{success:false,error:'Mail sistemi devre dışı'}}
+    const check = await checkBrevoConnection(settings.brevo_api_key)
+    if (blocksDelivery(check)) return {status:503,body:{success:false,code:'PROVIDER_AUTH_BLOCKED',error:brevoStatusText[check]}}
     const {data:inserted,error}=await supabase.from('manual_emails').insert({
       sender_name:settings.sender_name,sender_email:settings.sender_email,to_emails:body.to,cc_emails:body.cc,
       subject:body.subject,html_content:body.html_content,status:'pending',brevo_message_ids:[],sent_by:res.locals.operator.id,

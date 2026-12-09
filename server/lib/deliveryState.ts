@@ -9,6 +9,7 @@ export function deliveryState(row:{status:string;delivery_claimed_at?:string|nul
 export function safeDeliveryReason(value:unknown){
   if(typeof value!=='string'||!value)return null
   const reasons:Record<string,string>={
+    'Provider rejected delivery (HTTP 401)':'Brevo gönderimi kabul etmedi (HTTP 401). Yönetici, Ayarlar’dan Brevo bağlantısını kontrol edebilir.',
     'Portal notice superseded':'Görev veya etkinlik kaydı değiştiği için bildirim iptal edildi.',
     'Active template not found':'Aktif şablon bulunamadı.',
     'Invalid CC data':'CC alıcı bilgileri geçersiz.',
@@ -22,7 +23,8 @@ export function safeDeliveryReason(value:unknown){
     'Template contract rejected: invalid_template':'Şablon içeriği geçersiz.',
     'Template contract rejected: invalid_subject':'Şablon konusu geçersiz.',
   }
+  if(Object.prototype.hasOwnProperty.call(reasons,value))return reasons[value]
   if(/^Provider rejected delivery \(HTTP 4\d\d\)$/.test(value))return 'Sağlayıcı gönderimi reddetti (HTTP '+value.slice(-4,-1)+').'
-  return Object.prototype.hasOwnProperty.call(reasons,value)?reasons[value]:'Gönderim hatası; sunucu kayıtlarını inceleyin.'
+  return 'Gönderim hatası; sunucu kayıtlarını inceleyin.'
 }
 export function retryDelayMs(attempt:number){return Math.min(3600,60*2**Math.min(10,Math.max(0,attempt-1)))*1000}

@@ -127,14 +127,14 @@ export default function MailHistoryTable() {
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="min-w-0">
+        <table className="mail-records history-records w-full text-sm" aria-label="Manuel gönderim geçmişi">
           <thead>
             <tr className="border-b border-gray-700 bg-gray-900/50">
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Tarih</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Konu</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Alıcılar</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">CC</th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">CC</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Durum</th>
               <th className="text-center px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">İşlemler</th>
             </tr>
@@ -147,7 +147,7 @@ export default function MailHistoryTable() {
                   <td className="px-4 py-3.5"><div className="w-28 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-48 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-56 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5 hidden md:table-cell"><div className="w-36 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-4 py-3.5"><div className="w-36 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-24 h-5 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-16 h-6 bg-gray-700 rounded" /></td>
                 </tr>
@@ -165,9 +165,9 @@ export default function MailHistoryTable() {
                 const sb = statusBadge(m.status)
                 return (
                   <tr key={m.id} className="hover:bg-gray-700/30 transition-colors">
-                    <td className="px-4 py-3.5 text-gray-500 text-xs whitespace-nowrap">{formatDate(m.created_at)}</td>
-                    <td className="px-4 py-3.5 text-gray-200">{m.subject}</td>
-                    <td className="px-4 py-3.5">
+                    <td data-label="Tarih" className="px-4 py-3.5 text-gray-500 text-xs">{formatDate(m.created_at)}</td>
+                    <td data-label="Konu" className="px-4 py-3.5 text-gray-200">{m.subject}</td>
+                    <td data-label="Alıcılar" className="px-4 py-3.5">
                       <div className="space-y-1">
                         {m.to_emails.slice(0, maxToShow).map((t) => (
                           <div key={t.email} className="text-xs text-gray-200 font-mono">{t.email}</div>
@@ -177,7 +177,7 @@ export default function MailHistoryTable() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 hidden md:table-cell">
+                    <td data-label="CC" className="px-4 py-3.5">
                       {m.cc_emails.length > 0 ? (
                         <div className="space-y-1">
                           {m.cc_emails.slice(0, maxCcShow).map((c) => (
@@ -191,13 +191,13 @@ export default function MailHistoryTable() {
                         <span className="text-xs text-gray-600">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td data-label="Durum" className="px-4 py-3.5">
                       <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${sb.bg} ${sb.text}`}>
                         {sb.label}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center justify-center gap-2">
+                    <td data-label="İşlemler" className="px-4 py-3.5">
+                      <div className="flex flex-wrap items-center justify-center gap-2">
                         <button
                           type="button"
                           onClick={() => setSelectedMail(m)}
@@ -247,7 +247,7 @@ export default function MailHistoryTable() {
 
       {selectedMail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-5xl bg-gray-900 border border-gray-700 rounded-2xl overflow-hidden">
+          <div className="mail-detail w-full max-w-5xl max-h-[90dvh] overflow-y-auto bg-gray-900 border border-gray-700 rounded-2xl">
             <div className="flex items-center justify-between gap-3 p-4 border-b border-gray-700">
               <div className="flex items-center gap-2">
                 <span className="text-white font-semibold">📧 Mail Detayı</span>
@@ -356,7 +356,7 @@ export default function MailHistoryTable() {
                   type="button"
                   onClick={() => handleDeleteMail(deleteConfirmId)}
                   disabled={deleting}
-                  className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2"
                 >
                   {deleting ? (
                     <>

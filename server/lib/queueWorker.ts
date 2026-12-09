@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { supabase } from './supabase'
 import { loadEmailSettings } from './settingsLoader'
+import { checkBrevoConnection } from './brevoConnection'
 import { sendEmail } from './brevo'
 import { createQueueProcessor, type QueueStore } from './queueProcessor'
 import { isPortalTemplate } from './templateContract'
@@ -100,8 +101,8 @@ const store: QueueStore = {
   },
 }
 
-export function createQueueWorker(deliver: typeof sendEmail) {
-  return createQueueProcessor(store, deliver)
+export function createQueueWorker(deliver: typeof sendEmail, checkConnection?: typeof checkBrevoConnection) {
+  return createQueueProcessor(store, deliver, checkConnection)
 }
 
-export const processEmailQueue = createQueueWorker(sendEmail)
+export const processEmailQueue = createQueueWorker(sendEmail, checkBrevoConnection)

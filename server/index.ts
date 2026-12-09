@@ -1,4 +1,7 @@
 import express from 'express'
+import { createProviderRouter } from './routes/brevoConnection'
+import { checkBrevoConnection } from './lib/brevoConnection'
+import { loadEmailSettings } from './lib/settingsLoader'
 import cors from 'cors'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -56,6 +59,7 @@ app.use('/api', requireMailOperator(async token => {
 app.use('/api', (_req,res,next)=>{res.set('Cache-Control','no-store');next()})
 app.use('/api', express.json({ limit: '512kb' }))
 app.use('/api', createDashboardRouter(supabase))
+app.use('/api', createProviderRouter(async () => checkBrevoConnection((await loadEmailSettings(supabase)).brevo_api_key)))
 app.get('/api/session', (_req, res) => res.json({ role: res.locals.operator.role }))
 app.get('/api/scheduler/status', (_req,res)=>res.json(scheduler.status(mode)))
 const sendLimit = mailSendRateLimit()
@@ -97,6 +101,11 @@ app.use((_req, res) => {
 // ── Listen ──────────────────────────────────────
 app.listen(port, '0.0.0.0', () => {
   console.log(`[server] http://localhost:${port}`)
+  // Check provider authentication once from this host without submitting a message.
+  // Only the allowlisted status enters deployment logs. Readiness stays database-only.
+  void loadEmailSettings(supabase).then(s => checkBrevoConnection(s.brevo_api_key))
+    .then(code => console.info('[brevo-connection]', code))
+    .catch(() => console.info('[brevo-connection]', 'unavailable'))
   // Opt-in on the always-on Express host. Do not enable alongside an external cron.
   if (!configValid()) console.error('[scheduler] invalid configuration; scheduling disabled')
   else if (mode === 'internal') {

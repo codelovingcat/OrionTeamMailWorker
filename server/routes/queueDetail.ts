@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 
 import { supabase } from '../lib/supabase'
+import { safeDeliveryReason } from '../lib/deliveryState'
 import { loadEmailSettings } from '../lib/settingsLoader'
 import { renderQueueTemplate, TemplateContractError } from '../lib/templateContract'
 import { wrapWithEmailLayout } from '../../src/lib/templateEngine'
@@ -18,6 +19,7 @@ type QueueDetailResponse = {
   status: EmailQueueItem['status']
   created_at: string
   sent_at: string | null
+  brevo_message_id: string | null
   error_message: string | null
   recipient_email: string
   recipient_name: string | null
@@ -96,7 +98,8 @@ router.get('/queue/:id/detail', async (req, res) => {
       status: item.status,
       created_at: item.created_at,
       sent_at: item.sent_at,
-      error_message: item.error_message ? 'Gönderim hatası; sunucu kayıtlarını kontrol edin.' : null,
+      brevo_message_id: item.brevo_message_id,
+      error_message: safeDeliveryReason(item.error_message),
       recipient_email: item.recipient_email,
       recipient_name: item.recipient_name,
       subject: renderedSubject,

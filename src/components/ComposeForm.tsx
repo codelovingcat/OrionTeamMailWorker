@@ -240,7 +240,7 @@ export default function ComposeForm({ onQueued }: { onQueued: (ids: number[]) =>
         throw new Error('Sunucudan boş yanıt geldi')
       }
 
-      let data: SendResult & { error?: string }
+      let data: SendResult & { error?: string; code?: string }
       try {
         data = JSON.parse(text) as SendResult & { error?: string }
       } catch {
@@ -248,6 +248,9 @@ export default function ComposeForm({ onQueued }: { onQueued: (ids: number[]) =>
       }
 
       if (!resp.ok) {
+        // The preflight did not submit any delivery. Keep the draft and let the
+        // next explicit click check again after the administrator fixes access.
+        if (data.code === 'PROVIDER_AUTH_BLOCKED') await retireDraft(payload)
         throw new Error(data.error ?? `HTTP ${resp.status}`)
       }
 

@@ -76,16 +76,16 @@ export function createDashboardRouter(db: SupabaseClient) {
       const [pending, sent, failed, sentToday, last, limit] = await Promise.all([
         ...counts,
         db.from('email_queue').select('id', { count: 'exact', head: true }).eq('status','sent').gte('sent_at',today.toISOString()),
-        db.from('email_queue').select('sent_at').eq('status','sent').not('sent_at','is',null).order('sent_at',{ascending:false}).limit(1).maybeSingle(),
+        db.from('email_queue').select('last_attempt_at').not('last_attempt_at','is',null).order('last_attempt_at',{ascending:false}).limit(1).maybeSingle(),
         db.from('email_settings').select('setting_value').eq('setting_key','daily_limit').maybeSingle(),
       ])
       if ([pending,sent,failed,sentToday,last,limit].some(result => result.error)) return unavailable(res)
       // Explicit casts because Promise.all contains count and single-row queries.
-      const lastRow = last.data as {sent_at?: string} | null
+      const lastRow = last.data as {last_attempt_at?: string} | null
       const limitRow = limit.data as {setting_value?: string} | null
       const daily = Number(limitRow?.setting_value)
       if (!limitRow || !Number.isSafeInteger(daily) || daily < 0 || [pending,sent,failed,sentToday].some(x => x.count === null)) return unavailable(res)
-      res.json({ success:true, data:{ total_pending:pending.count, total_sent:sent.count, total_failed:failed.count, sent_today:sentToday.count, daily_limit:daily, last_run_at:lastRow?.sent_at ?? null } })
+      res.json({ success:true, data:{ total_pending:pending.count, total_sent:sent.count, total_failed:failed.count, sent_today:sentToday.count, daily_limit:daily, last_run_at:lastRow?.last_attempt_at ?? null } })
     } catch { unavailable(res) }
   })
   router.get('/queue', async (req, res) => {

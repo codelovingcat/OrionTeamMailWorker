@@ -80,16 +80,16 @@ export default function App() {
     <div className="min-h-screen bg-gray-950 text-white">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-gray-900/95 backdrop-blur-sm border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-16">
+        <div className="w-full px-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-3 min-h-16">
             {/* Logo + Başlık */}
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-600/30">
                 <Mail className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h1 className="text-sm font-bold text-white leading-tight">Mailer Dashboard</h1>
-                <p className="text-xs text-gray-500 leading-tight">Brevo + Supabase</p>
+                <h1 className="text-sm font-bold text-white leading-tight">Turkish Tech Community</h1>
+                <p className="text-xs text-gray-500 leading-tight">E-posta Paneli</p>
               </div>
             </div>
 
@@ -115,13 +115,13 @@ export default function App() {
 
       {/* Navigation */}
       <div className="bg-gray-900 border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <nav className="flex gap-0.5 overflow-x-auto">
+        <div className="w-full px-4 sm:px-6">
+          <nav className="flex flex-wrap gap-0.5">
             {navItems.map((item) => (
               <button
                 key={item.key}
                 onClick={() => setActiveTab(item.key)}
-                className={`flex items-center gap-2 px-4 py-3.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-2 sm:px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                   activeTab === item.key
                     ? 'border-indigo-500 text-indigo-400'
                     : 'border-transparent text-gray-500 hover:text-gray-300 hover:border-gray-600'
@@ -136,7 +136,7 @@ export default function App() {
       </div>
 
       {/* Ana içerik */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="w-full px-4 sm:px-6 py-6 space-y-6">
         {queueReceipt.length > 0 && (
           <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-950 p-3 text-sm text-emerald-200">
             <span>Kuyruğa eklendi. {queueReceipt.map(id => '#' + id).join(', ')}</span>
@@ -153,7 +153,7 @@ export default function App() {
             <LastRunInfo stats={stats} loading={statsLoading} />
 
             {/* Mail Kuyruğu Tablosu */}
-            <QueueTable refreshTrigger={refreshTrigger} />
+            <QueueTable refreshTrigger={refreshTrigger} onAttempt={handleWorkerComplete} />
           </>
         )}
 
@@ -176,24 +176,21 @@ export default function App() {
         )}
 
         {activeTab === 'settings' && (
-          <div className="max-w-5xl mx-auto grid gap-6">
+          <div className="w-full min-w-0 grid grid-cols-1 gap-6">
             <SettingsPanel />
           </div>
         )}
       </main>
 
       {/* Footer */}
-      <footer className="max-w-7xl mx-auto px-4 sm:px-6 py-6 border-t border-gray-800 mt-8">
+      <footer className="w-full px-4 sm:px-6 py-6 border-t border-gray-800 mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-600">
           <div className="flex items-center gap-4">
-            <span>Mailer Dashboard v1.0</span>
+            <span>Turkish Tech Community</span>
             <span>•</span>
-            <span>Brevo + Supabase Email Worker</span>
+            <span>E-posta Paneli</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-            <span>Cron: sunucu yapılandırmasına bağlı</span>
-          </div>
+
         </div>
       </footer>
     </div>

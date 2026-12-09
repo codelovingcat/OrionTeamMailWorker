@@ -110,7 +110,7 @@ export default function LogsPanel() {
           </div>
         ) : (
           logs.map((log) => (
-            <div key={log.id} className="px-5 py-3 flex items-start gap-3 hover:bg-gray-700/20 transition-colors">
+            <div key={log.id} className="px-4 py-3 flex flex-wrap items-start gap-2 hover:bg-gray-700/20 transition-colors">
               <div className="mt-0.5 shrink-0">
                 {log.event_type === 'sent' ? (
                   <CheckCircle className="w-4 h-4 text-emerald-400" />
@@ -119,20 +119,20 @@ export default function LogsPanel() {
                 )}
               </div>
 
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-36 wrap-anywhere">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm text-gray-200 truncate">{log.recipient_email}</span>
+                  <span className="text-sm text-gray-200 wrap-anywhere">{log.recipient_email}</span>
                   <span className="font-mono text-xs text-indigo-300 bg-indigo-500/10 px-1.5 py-0.5 rounded">
                     {log.template_code}
                   </span>
                 </div>
                 {log.event_type === 'failed' && log.event_data['error'] != null && (
-                  <p className="text-xs text-red-400 mt-0.5 truncate">
+                  <p className="text-xs text-red-400 mt-0.5 wrap-anywhere">
                     {String(log.event_data['error'])}
                   </p>
                 )}
                 {log.event_type === 'sent' && log.event_data['messageId'] != null && (
-                  <p className="text-xs text-gray-600 mt-0.5 font-mono truncate">
+                  <p className="text-xs text-gray-400 mt-0.5 font-mono wrap-anywhere">
                     ID: {String(log.event_data['messageId'])}
                   </p>
                 )}
