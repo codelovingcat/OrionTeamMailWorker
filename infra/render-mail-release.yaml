@@ -1,0 +1,43 @@
+# A secured web service can be brought up without resuming the legacy instance.
+# Referenced values stay inside this Render workspace. Only public values go to Vite.
+previews:
+  generation: "off"
+services:
+  - type: web
+    name: orion-community-mail
+    runtime: node
+    repo: https://github.com/oriontechcommunitydev/community-team-mail-worker
+    branch: main
+    region: oregon
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: QUEUE_CRON_ENABLED
+        value: "false"
+      - key: QUEUE_EXTERNAL_CRON_ENABLED
+        value: "false"
+      - key: SUPABASE_URL
+        fromService:
+          type: web
+          name: OrionMailWorker
+          envVarKey: SUPABASE_URL
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        fromService:
+          type: web
+          name: OrionMailWorker
+          envVarKey: SUPABASE_SERVICE_ROLE_KEY
+      - key: VITE_SUPABASE_URL
+        fromService:
+          type: web
+          name: OrionMailWorker
+          envVarKey: VITE_SUPABASE_URL
+      - key: VITE_SUPABASE_ANON_KEY
+        fromService:
+          type: web
+          name: OrionMailWorker
+          envVarKey: VITE_SUPABASE_ANON_KEY
