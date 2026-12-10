@@ -110,12 +110,14 @@ export function createDashboardRouter(db: SupabaseClient) {
       res.json({success:true,data:(data??[]).map(row=>({reference:payloadHash([row.operator_id,row.request_key]).slice(0,16),operation:row.operation,state:row.state==='review'||Date.now()-Date.parse(row.updated_at)>=REVIEW_AFTER_MS?'review':'processing',created_at:row.created_at,updated_at:row.updated_at,progress:Array.isArray(row.progress)?row.progress.map(p=>({index:p.index,state:['in_flight','sent','failed','review'].includes(p.state)?p.state:'review',code:['PROVIDER_REJECTED','PROVIDER_OUTCOME_UNKNOWN'].includes(p.code)?p.code:undefined,messageId:typeof p.messageId==='string'?p.messageId:undefined,historyId:Number.isSafeInteger(p.historyId)?p.historyId:undefined})):[]}))})
     }catch{unavailable(res)}
   })
-  router.get('/logs', async (_req, res) => {
+  router.get('/logs', async (req, res) => {
     try {
-      const { data,error } = await db.from('email_send_logs').select('id,queue_id,recipient_email,template_code,event_type,event_data,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(50)
+      const page=Number(req.query.page??1)
+      if(!Number.isSafeInteger(page)||page<1||page>100000)return res.status(400).json({success:false,error:'Geçersiz sayfa'})
+      const { data,error,count } = await db.from('email_send_logs').select('id,queue_id,recipient_email,template_code,event_type,event_data,created_at',{count:'exact'}).is('dashboard_hidden_at',null).order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*50,page*50-1)
       if (error) return unavailable(res)
       const names = await templateNamesFor(db, (data ?? []).map(row => row.template_code))
-      res.json({ success:true, data:(data ?? []).map(({event_data,...row}) => ({
+      res.json({ success:true,total:count??0, data:(data ?? []).map(({event_data,...row}) => ({
         ...row, template_display_name:templateDisplayName(row.template_code, names.get(row.template_code)), event_data: { ...(row.event_type === 'failed' ? {error:safeDeliveryReason(event_data?.error) ?? safeError(true)} : {}), ...(typeof event_data?.attempt === 'number' ? {attempt:event_data.attempt} : {}) },
       })) })
     } catch { unavailable(res) }
