@@ -3,7 +3,7 @@ import { dashboardApi } from '../lib/dashboardApi'
 
 type Entry = {id:number;status:string}
 type Result = {affected:number;cancelled:number;skipped:number}
-export function useMailCleanup(kind:'queue'|'history', rows:Entry[], scope:string, onComplete:()=>void, status='all') {
+export function useMailCleanup(kind:'queue'|'history', rows:Entry[], scope:string, onComplete:()=>void, status='all', loading=false) {
   const [admin,setAdmin] = useState(false)
   const [selected,setSelected] = useState<number[]>([])
   const [busy,setBusy] = useState(false)
@@ -14,12 +14,12 @@ export function useMailCleanup(kind:'queue'|'history', rows:Entry[], scope:strin
     return ()=>{active=false}
   },[])
   useEffect(()=>{setSelected([])},[scope])
-  const ids = rows.map(r=>r.id)
+  const ids = (loading?[]:rows).map(r=>r.id)
   const picked = selected.filter(id=>ids.includes(id))
   const all = ids.length>0 && ids.every(id=>picked.includes(id))
   function toggle(id:number) {setSelected(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])}
   async function clear(mode:'selected'|'all', singleId?:number) {
-    if (!admin || busy) return
+    if (!admin || busy || loading) return
     setBusy(true);setNotice('')
     try {
       const preview = mode==='all'
@@ -33,12 +33,12 @@ export function useMailCleanup(kind:'queue'|'history', rows:Entry[], scope:strin
     } catch(err){setNotice(err instanceof Error?err.message:'Temizleme başarısız.')}
     finally{setBusy(false)}
   }
-  const header=admin?<input type="checkbox" aria-label="Bu sayfadaki uygun kayıtların tümünü seç" checked={all} disabled={busy||!ids.length} onChange={()=>setSelected(all?[]:ids)} className="accent-indigo-500"/>:null
-  function checkbox(id:number) {return admin?<input type="checkbox" aria-label={`Kayıt ${id} seç`} checked={picked.includes(id)} disabled={busy||!ids.includes(id)} onChange={()=>toggle(id)} className="accent-indigo-500"/>:null}
+  const header=admin?<input type="checkbox" aria-label="Bu sayfadaki uygun kayıtların tümünü seç" checked={all} disabled={busy||loading||!ids.length} onChange={()=>setSelected(all?[]:ids)} className="accent-indigo-500"/>:null
+  function checkbox(id:number) {return admin?<input type="checkbox" aria-label={`Kayıt ${id} seç`} checked={picked.includes(id)} disabled={busy||loading||!ids.includes(id)} onChange={()=>toggle(id)} className="accent-indigo-500"/>:null}
   const toolbar=admin?<div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-700 text-xs">
     <span>{picked.length} seçildi</span>
-    <button type="button" disabled={busy||!picked.length} onClick={()=>void clear('selected')} className="rounded bg-red-700 px-3 py-1.5 text-white disabled:opacity-40">Seçilenleri sil</button>
-    <button type="button" disabled={busy||status==='review'} onClick={()=>void clear('all')} className="rounded border border-red-700 px-3 py-1.5 text-red-300 disabled:opacity-40">Filtredeki tümünü sil</button>
+    <button type="button" disabled={busy||loading||!picked.length} onClick={()=>void clear('selected')} className="rounded bg-red-700 px-3 py-1.5 text-white disabled:opacity-40">Seçilenleri sil</button>
+    <button type="button" disabled={busy||loading||status==='review'} onClick={()=>void clear('all')} className="rounded border border-red-700 px-3 py-1.5 text-red-300 disabled:opacity-40">Filtredeki tümünü sil</button>
     {notice && <span role="status" className="text-gray-200">{notice}</span>}
   </div>:null
   return {admin,busy,header,checkbox,toolbar,clear}
