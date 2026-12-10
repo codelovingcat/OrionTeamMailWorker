@@ -16,6 +16,7 @@ import { requireMailOperator, mailSendRateLimit } from './lib/mailAuthorization'
 import type { ErrorRequestHandler } from 'express'
 import { processEmailQueue } from './lib/queueWorker'
 import { requireCronSecret } from './lib/cronAuthorization'
+import { createMailCleanupRouter } from './routes/mailCleanup'
 import { createDashboardRouter } from './routes/dashboard'
 import { createHealthRouter, createReadinessProbe, createSchedulerMonitor, schedulerConfigValid, schedulerMode, QUEUE_INTERVAL_MS } from './lib/readiness'
 
@@ -58,6 +59,7 @@ app.use('/api', requireMailOperator(async token => {
 }))
 app.use('/api', (_req,res,next)=>{res.set('Cache-Control','no-store');next()})
 app.use('/api', express.json({ limit: '512kb' }))
+app.use('/api', createMailCleanupRouter(supabase))
 app.use('/api', createDashboardRouter(supabase))
 app.use('/api', createProviderRouter(async () => checkBrevoConnection((await loadEmailSettings(supabase)).brevo_api_key)))
 app.get('/api/session', (_req, res) => res.json({ role: res.locals.operator.role }))
