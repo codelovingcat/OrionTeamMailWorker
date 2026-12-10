@@ -110,7 +110,7 @@ router.get('/queue/:id/detail', async (req, res) => {
       template_display_name: templateDisplayName(item.template_code, template.template_name),
       subject: renderedSubject,
       html_content: wrappedHtml,
-      task_preview_url: ['portal_task_assigned','portal_task_reminder'].includes(item.template_code)
+      task_preview_url: ['portal_task_assigned','portal_task_reminder','portal_task_overdue'].includes(item.template_code)
         ? safeTaskPreviewLink(item.template_params.portal_url, process.env.PORTAL_PUBLIC_ORIGIN) : null,
     }
 
