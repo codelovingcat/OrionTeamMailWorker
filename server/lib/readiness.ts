@@ -25,7 +25,7 @@ export function createReadinessProbe(db:SupabaseClient,timeoutMs=3500){
         db.from('email_queue').select('id,delivery_claim_token,delivery_claimed_at,next_attempt_at,idempotency_key,cc_emails,dashboard_hidden_at',{head:true}).limit(1).abortSignal(controller.signal),
         db.from('manual_mail_requests').select('operator_id,request_key,state,payload_hash,operation,progress,response,http_status,updated_at',{head:true}).limit(1).abortSignal(controller.signal),
         db.from('email_templates').select('id,template_code,is_active',{head:true}).limit(1).abortSignal(controller.signal),
-        db.from('email_send_logs').select('id,queue_id,event_type',{head:true}).limit(1).abortSignal(controller.signal),
+        db.from('email_send_logs').select('id,queue_id,event_type,dashboard_hidden_at',{head:true}).limit(1).abortSignal(controller.signal),
         db.from('manual_emails').select('id,status,brevo_message_ids,dashboard_hidden_at',{head:true}).limit(1).abortSignal(controller.signal),
         db.from('email_settings').select('setting_key,setting_value').in('setting_key',['brevo_api_key','sender_email','sender_name','daily_limit','retry_limit','enabled']).abortSignal(controller.signal),
       ])
