@@ -2,11 +2,12 @@
 
 import AutomaticDeliveryControl from './AutomaticDeliveryControl'
 import { DashboardStats } from '../lib/types'
-import { Clock, TrendingUp } from 'lucide-react'
+import { Clock } from 'lucide-react'
 
 interface LastRunInfoProps {
   stats: DashboardStats | null
   loading: boolean
+  onChange?:()=>void
 }
 
 function timeAgo(dateStr: string | null): string {
@@ -20,28 +21,11 @@ function timeAgo(dateStr: string | null): string {
   return `${Math.floor(hours / 24)} gün önce`
 }
 
-export default function LastRunInfo({ stats, loading }: LastRunInfoProps) {
+export default function LastRunInfo({ stats, loading, onChange }: LastRunInfoProps) {
   return (
           <div className="bg-gray-800 border border-gray-700 rounded-2xl px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        {loading||!stats?<span className="text-xs text-gray-400">Gönderim istatistikleri {loading?'yükleniyor…':'alınamadı'}</span>:<>
-
-        <div className="flex flex-wrap items-center gap-2.5 text-sm">
-          <div className="w-7 h-7 bg-blue-500/20 text-blue-400 rounded-lg flex items-center justify-center">
-            <TrendingUp className="w-3.5 h-3.5" />
-          </div>
-          <span className="text-gray-400">Bugün gönderilen:</span>
-          <span className="text-white font-semibold">
-            {stats.sent_today.toLocaleString('tr-TR')}
-          </span>
-          <span className="text-gray-500">/</span>
-          <span className="text-gray-300">
-            {stats.daily_limit.toLocaleString('tr-TR')}
-          </span>
-          <span className="text-gray-500">günlük limit</span>
-        </div>
-
-        <div className="w-px h-4 bg-gray-700 hidden sm:block" />
+        {!stats?<span className="text-xs text-gray-400">Gönderim istatistikleri {loading?'yükleniyor…':'alınamadı'}</span>:<>
 
         <div className="flex flex-wrap items-center gap-2.5 text-sm">
           <div className="w-7 h-7 bg-purple-500/20 text-purple-400 rounded-lg flex items-center justify-center">
@@ -62,7 +46,7 @@ export default function LastRunInfo({ stats, loading }: LastRunInfoProps) {
         </div>
         </>}
         <div className="w-px h-4 bg-gray-700 hidden sm:block" />
-        <AutomaticDeliveryControl />
+        <AutomaticDeliveryControl onChange={onChange} />
       </div>
     </div>
   )

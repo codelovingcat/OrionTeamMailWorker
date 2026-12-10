@@ -1,7 +1,7 @@
 // Mailer Dashboard — Ana Sayfa
 // Brevo + Supabase Email Worker Dashboard
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { TTC_LOGO_PATH } from './lib/templateEngine'
 import { dashboardApi } from './lib/dashboardApi'
 import { DashboardStats } from './lib/types'
@@ -36,23 +36,29 @@ export default function App() {
   const [queueReceipt, setQueueReceipt] = useState<number[]>([])
   const [refreshing, setRefreshing] = useState(false)
 
-  const fetchStats = useCallback(async () => {
-    setStatsLoading(true)
+  const statsRequest=useRef<AbortController|null>(null)
+  const fetchStats = useCallback(async (quiet=false) => {
+    statsRequest.current?.abort()
+    const request=new AbortController();statsRequest.current=request
+    if(!quiet)setStatsLoading(true)
 
     setStatsError(null)
     try {
-      const result = await dashboardApi<{data:DashboardStats}>('/api/stats')
-      setStats(result.data)
+      const result = await dashboardApi<{data:DashboardStats}>('/api/stats',{signal:request.signal})
+      if(!request.signal.aborted)setStats(result.data)
     } catch (err) {
+      if(request.signal.aborted)return
       setStats(null)
       setStatsError(err instanceof Error ? err.message : 'İstatistikler alınamadı')
     } finally {
-      setStatsLoading(false)
+      if(!request.signal.aborted)setStatsLoading(false)
     }
   }, [])
 
   useEffect(() => {
     void fetchStats()
+    const timer=window.setInterval(()=>void fetchStats(true),30_000)
+    return ()=>{window.clearInterval(timer);statsRequest.current?.abort()}
   }, [fetchStats])
 
   const handleRefresh = async () => {
@@ -149,7 +155,7 @@ export default function App() {
             {statsError ? <div role="alert" className="text-red-400">{statsError}</div> : <StatsCards stats={stats} loading={statsLoading} />}
 
             {/* Son çalışma bilgisi */}
-            <LastRunInfo stats={stats} loading={statsLoading} />
+            <LastRunInfo stats={stats} loading={statsLoading} onChange={handleWorkerComplete} />
 
             {/* Mail Kuyruğu Tablosu */}
             <QueueTable refreshTrigger={refreshTrigger} onAttempt={handleWorkerComplete} />
