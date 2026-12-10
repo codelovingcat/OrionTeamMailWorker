@@ -4,7 +4,7 @@ import { escapeHtml, renderSubject, renderTemplate } from '../../src/lib/templat
 // Observed producer contract, aligned with Task Manager #103 and its SQL triggers.
 // Additional active templates still need every placeholder defined in their own content.
 export function isPortalTemplate(code: string): boolean {
-  return code === 'portal_task_assigned' || code === 'portal_task_reminder' || code === 'portal_ticket_confirmed'
+  return code === 'portal_task_assigned' || code === 'portal_task_reminder' || code === 'portal_task_overdue' || code === 'portal_ticket_confirmed'
 }
 
 export const producerContract: Readonly<Record<string, readonly string[]>> = {
@@ -12,6 +12,7 @@ export const producerContract: Readonly<Record<string, readonly string[]>> = {
   task_assigned: ['member_name','task_name','deadline'],
   portal_task_assigned: ['member_name', 'task_name', 'deadline', 'task_id', 'portal_url'],
   portal_task_reminder: ['member_name', 'task_name', 'deadline', 'task_id', 'portal_url'],
+  portal_task_overdue: ['member_name', 'task_name', 'deadline', 'task_id', 'portal_url'],
   portal_ticket_confirmed: ['member_name', 'event_name', 'ticket_id', 'portal_url'],
   area_member: ['member_name','area_name'],
   member_area_assigned: ['member_name','area_name'],

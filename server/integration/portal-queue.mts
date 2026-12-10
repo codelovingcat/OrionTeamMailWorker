@@ -46,11 +46,14 @@ try {
     assert.equal(payload.to[0].email, 'admin@example.invalid')
     assert.ok(payload.htmlContent?.includes('https://portal.example.invalid/?task='))
     assert.ok(payload.htmlContent?.includes('Portal integration &lt;task&gt;'))
+    assert.ok(payload.htmlContent?.includes('teslim tarihiniz:'))
+    assert.ok(payload.htmlContent?.includes('>Göreve git</a>'))
+    assert.ok(!payload.htmlContent?.includes('Görevi görüntüle'))
     const id = 'fixture-' + (deliveries.length + 1)
     deliveries.push(id)
     return {messageId: id}
   })
-  const result = await db.from('email_queue').select('id,template_code').in('template_code',['portal_task_assigned','portal_task_reminder']).order('id')
+  const result = await db.from('email_queue').select('id,template_code').in('template_code',['portal_task_assigned','portal_task_reminder']).eq('template_params->>task_id','20000000-0000-4000-8000-000000000001').order('id')
   assert.ifError(result.error)
   assert.deepEqual(result.data?.map(j => j.template_code), ['portal_task_assigned', 'portal_task_reminder'])
   for (const job of result.data!) {
@@ -94,7 +97,35 @@ try {
   assert.ifError(repeated.error)
   assert.deepEqual(repeated.data,{affected:0,cancelled:0,skipped:3})
   assert.equal(deliveries.length,2)
-  console.log('Two Task Manager notices delivered once each through real PostgREST and two concurrent workers using a fake provider.')
+  const overdueRows=await db.from('email_queue').select('id,status,template_params').eq('template_code','portal_task_overdue')
+  assert.ifError(overdueRows.error)
+  const future=overdueRows.data!.find(r=>r.template_params.task_id==='20000000-0000-4000-8000-000000000001')!
+  const overdue=overdueRows.data!.find(r=>r.template_params.task_id==='20000000-0000-4000-8000-000000000002')!
+  const completed=overdueRows.data!.find(r=>r.template_params.task_id==='20000000-0000-4000-8000-000000000003')!
+  assert.equal(completed.status,'failed')
+  let overdueSends=0
+  const overdueWorker=()=>createQueueWorker(async payload=>{
+    overdueSends++
+    assert.equal(payload.to[0].email,'admin@example.invalid')
+    assert.ok(payload.subject?.includes('teslim tarihi geçti'))
+    assert.ok(payload.htmlContent?.includes('Overdue &lt;task&gt;'))
+    assert.ok(payload.htmlContent?.includes('https://portal.example.invalid/?task=20000000-0000-4000-8000-000000000002'))
+    assert.ok(payload.htmlContent?.includes('>Göreve git</a>'))
+    return {messageId:'fixture-overdue'}
+  })
+  assert.equal((await overdueWorker()(future.id)).sent,0)
+  assert.equal((await overdueWorker()(completed.id)).sent,0)
+  const concurrent=await Promise.all([overdueWorker()(overdue.id),overdueWorker()(overdue.id)])
+  assert.equal(concurrent.reduce((total,result)=>total+result.sent,0),1)
+  assert.equal((await overdueWorker()(overdue.id)).sent,0)
+  assert.equal(overdueSends,1)
+  const delivered=await db.from('email_queue').select('status,attempt_count,brevo_message_id').eq('id',overdue.id).single()
+  assert.ifError(delivered.error)
+  assert.deepEqual(delivered.data,{status:'sent',attempt_count:1,brevo_message_id:'fixture-overdue'})
+  const overdueLogs=await db.from('email_send_logs').select('event_type').eq('queue_id',overdue.id)
+  assert.ifError(overdueLogs.error)
+  assert.deepEqual(overdueLogs.data,[{event_type:'sent'}])
+  console.log('Assignment, reminder and overdue notices delivered once each; future and completed overdue notices not sent.')
 } finally {
   proxy.closeAllConnections()
   proxy.close()

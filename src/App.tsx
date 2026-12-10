@@ -2,6 +2,7 @@
 // Brevo + Supabase Email Worker Dashboard
 
 import { useState, useEffect, useCallback } from 'react'
+import { TTC_LOGO_PATH } from './lib/templateEngine'
 import { dashboardApi } from './lib/dashboardApi'
 import { DashboardStats } from './lib/types'
 import StatsCards from './components/StatsCards'
@@ -11,7 +12,6 @@ import MailHistoryTable from './components/MailHistoryTable'
 import QueueTable from './components/QueueTable'
 import TriggerButton from './components/TriggerButton'
 import LastRunInfo from './components/LastRunInfo'
-import AutomaticDeliveryControl from './components/AutomaticDeliveryControl'
 import SettingsPanel from './components/SettingsPanel'
 import TemplatesPanel from './components/TemplatesPanel'
 import LogsPanel from './components/LogsPanel'
@@ -85,9 +85,7 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-between gap-2 py-3 min-h-16">
             {/* Logo + Başlık */}
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-600/30">
-                <Mail className="w-5 h-5 text-white" />
-              </div>
+              <img src={TTC_LOGO_PATH} alt="TTC" className="w-20 h-11 object-contain rounded-md bg-[#0b192c]"/>
               <div>
                 <h1 className="text-sm font-bold text-white leading-tight">Turkish Tech Community</h1>
                 <p className="text-xs text-gray-500 leading-tight">E-posta Paneli</p>
@@ -149,10 +147,6 @@ export default function App() {
           <>
             {/* İstatistik Kartları */}
             {statsError ? <div role="alert" className="text-red-400">{statsError}</div> : <StatsCards stats={stats} loading={statsLoading} />}
-
-            <section className="bg-gray-800 border border-gray-700 rounded-2xl px-5 py-4" aria-label="Otomatik gönderim ayarları">
-              <AutomaticDeliveryControl />
-            </section>
 
             {/* Son çalışma bilgisi */}
             <LastRunInfo stats={stats} loading={statsLoading} />

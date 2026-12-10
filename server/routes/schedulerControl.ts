@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { AUTO_DELIVERY_KEY, parseAutomaticDelivery } from '../lib/automaticDelivery'
 
 type MonitorStatus = {mode:string;interval_seconds:number;running:boolean;last_completed_at:string|null;last_success_at:string|null;last_outcome:string|null;healthy:boolean}
-const changeSchema = z.object({enabled:z.boolean(),expectedPending:z.number().int().nonnegative().optional(),confirmBacklog:z.boolean().optional()}).strict()
+const changeSchema = z.object({enabled:z.boolean(),expectedPending:z.number().int().nonnegative().optional(),confirmBacklog:z.boolean().optional(),enableMaster:z.boolean().optional()}).strict()
 
 export function createSchedulerControlRouter(db:SupabaseClient, monitor:()=>MonitorStatus, ready:()=>Promise<boolean>) {
   const router = Router()
@@ -32,17 +32,22 @@ export function createSchedulerControlRouter(db:SupabaseClient, monitor:()=>Moni
     const change=changeSchema.safeParse(req.body)
     if(!change.success){res.status(400).json({success:false,error:'Geçersiz istek.'});return}
     try {
+      let enableMaster=false
       if(change.data.enabled){
         const current=await snapshot('admin')
-        if(current.mode==='disabled'||!current.mail_enabled||!await ready()){
+        if(current.mode==='disabled'||(!current.mail_enabled&&change.data.enableMaster!==true)||!await ready()){
           res.status(409).json({success:false,error:'Gönderim altyapısı hazır değil.'});return
         }
+        enableMaster=!current.mail_enabled&&change.data.enableMaster===true
         if(change.data.confirmBacklog!==true||change.data.expectedPending!==current.pending){
           res.status(409).json({success:false,error:'Kuyruk değişti. Güncel kayıtları kontrol edip tekrar onaylayın.'});return
         }
       }
       // Disabling is deliberately independent of readiness/backlog checks.
-      const {error}=await db.from('email_settings').upsert({setting_key:AUTO_DELIVERY_KEY,setting_value:String(change.data.enabled),updated_at:new Date().toISOString()},{onConflict:'setting_key'})
+      const updated_at=new Date().toISOString()
+      const rows=[{setting_key:AUTO_DELIVERY_KEY,setting_value:String(change.data.enabled),updated_at}]
+      if(enableMaster)rows.push({setting_key:'enabled',setting_value:'true',updated_at})
+      const {error}=await db.from('email_settings').upsert(rows,{onConflict:'setting_key'})
       if(error)throw Error('Scheduler setting write failed')
       res.json({success:true,enabled:change.data.enabled})
     } catch {res.status(503).json({success:false,error:'Otomatik gönderim ayarı kaydedilemedi.'})}
