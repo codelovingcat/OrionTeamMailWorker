@@ -56,6 +56,33 @@ try {
     assert.deepEqual(logs.data?.map(entry => [entry.event_type,entry.event_data.messageId]), [['sent',row.data?.brevo_message_id]])
   }
   assert.equal(deliveries.length,2)
+  const sentId = result.data![0].id
+  const fixture = await db.from('email_queue').insert([
+    {recipient_email:'cleanup@example.invalid',template_code:'manual_compose',template_params:{subject:'test',html_content:'test'},priority:'low',idempotency_key:'cleanup-pending'},
+    {recipient_email:'cleanup@example.invalid',template_code:'manual_compose',template_params:{subject:'test',html_content:'test'},priority:'low',idempotency_key:'cleanup-claimed',delivery_claim_token:'10000000-0000-4000-8000-000000000010',delivery_claimed_at:new Date().toISOString()},
+  ]).select('id,idempotency_key')
+  assert.ifError(fixture.error)
+  const pendingId=fixture.data!.find(row=>row.idempotency_key==='cleanup-pending')!.id
+  const claimedId=fixture.data!.find(row=>row.idempotency_key==='cleanup-claimed')!.id
+  const cleared=await db.rpc('clear_mail_dashboard',{p_kind:'queue',p_ids:[sentId,pendingId,claimedId]})
+  assert.ifError(cleared.error)
+  assert.deepEqual(cleared.data,{affected:2,cancelled:1,skipped:1})
+  const retained=await db.from('email_queue').select('id,status,idempotency_key,dashboard_hidden_at,delivery_claim_token').in('id',[sentId,pendingId,claimedId])
+  assert.ifError(retained.error)
+  assert.equal(retained.data?.length,3)
+  assert.ok(retained.data?.find(row=>row.id===sentId)?.dashboard_hidden_at)
+  assert.equal(retained.data?.find(row=>row.id===pendingId)?.status,'failed')
+  assert.equal(retained.data?.find(row=>row.id===pendingId)?.idempotency_key,'cleanup-pending')
+  assert.equal(retained.data?.find(row=>row.id===claimedId)?.dashboard_hidden_at,null)
+  assert.ok(retained.data?.find(row=>row.id===claimedId)?.delivery_claim_token)
+  const preservedLogs=await db.from('email_send_logs').select('id').eq('queue_id',sentId)
+  assert.ifError(preservedLogs.error)
+  assert.equal(preservedLogs.data?.length,1)
+  assert.equal((await worker()(pendingId)).sent,0)
+  const repeated=await db.rpc('clear_mail_dashboard',{p_kind:'queue',p_ids:[sentId,pendingId,claimedId]})
+  assert.ifError(repeated.error)
+  assert.deepEqual(repeated.data,{affected:0,cancelled:0,skipped:3})
+  assert.equal(deliveries.length,2)
   console.log('Two Task Manager notices delivered once each through real PostgREST and two concurrent workers using a fake provider.')
 } finally {
   proxy.closeAllConnections()
