@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { safeTaskPreviewLink } from '../../src/lib/taskPreviewLink'
 import { templateDisplayName } from '../lib/templateDisplayName'
 
 import { supabase } from '../lib/supabase'
@@ -27,6 +28,7 @@ type QueueDetailResponse = {
   template_display_name: string
   subject: string
   html_content: string
+  task_preview_url: string | null
 }
 
 /**
@@ -108,6 +110,8 @@ router.get('/queue/:id/detail', async (req, res) => {
       template_display_name: templateDisplayName(item.template_code, template.template_name),
       subject: renderedSubject,
       html_content: wrappedHtml,
+      task_preview_url: ['portal_task_assigned','portal_task_reminder'].includes(item.template_code)
+        ? safeTaskPreviewLink(item.template_params.portal_url, process.env.PORTAL_PUBLIC_ORIGIN) : null,
     }
 
     res.status(200).json({ success: true, data: response })

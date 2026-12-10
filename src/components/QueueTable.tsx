@@ -1,3 +1,4 @@
+import { staticPreviewHtml } from '../lib/previewHtml'
 import { apiFetch } from '../lib/apiFetch'
 // Mail kuyruğu tablosu — filtreleme, sayfalama, otomatik yenileme
 
@@ -54,6 +55,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
     subject: string
     brevo_message_id: string | null
     html_content: string
+    task_preview_url?: string | null
   }
 
   const [selectedDetail, setSelectedDetail] = useState<QueueDetail | null>(null)
@@ -484,12 +486,13 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs text-gray-400">— HTML Önizleme —</div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-gray-400">— HTML Önizleme —</span>{selectedDetail.task_preview_url && <a href={selectedDetail.task_preview_url} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white">Göreve git ↗</a>}</div>
+                <p className="text-xs text-gray-400">Önizleme içindeki bağlantılar pasiftir. Görev bağlantısı varsa ayrı sekmede açılır; portal giriş ve yetki kontrolleri geçerlidir.</p>
                 <iframe
                   title="Mail detay önizleme"
                   sandbox="" referrerPolicy="no-referrer"
                   className="w-full min-h-[420px] bg-white rounded-xl border border-gray-200"
-                  srcDoc={selectedDetail.html_content}
+                  srcDoc={staticPreviewHtml(selectedDetail.html_content)}
                 />
               </div>
 
