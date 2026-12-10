@@ -27,10 +27,11 @@ test('scheduler toggle is admin-only, checks backlog and infrastructure, and per
       is:()=>chain,lt:()=>{old=true;return chain},not:()=>{claimed=true;return chain},
       maybeSingle:async()=>({data:key===AUTO_DELIVERY_KEY?(flag===undefined?null:{setting_value:flag,updated_at:enabledAt}):{setting_value:master},error:down?{message:'private'}:null}),
       then:(resolve:(value:unknown)=>unknown)=>resolve(result()),
-      upsert:async (row:{setting_key:string;setting_value:string;updated_at:string})=>{
+      upsert:async (rows:{setting_key:string;setting_value:string;updated_at:string}[])=>{
+        const row=rows.find(r=>r.setting_key===AUTO_DELIVERY_KEY)!
         assert.equal(table,'email_settings');assert.equal(row.setting_key,AUTO_DELIVERY_KEY)
         if(down)return {error:{message:'private'}}
-        flag=row.setting_value;enabledAt=row.updated_at;writes++;return {error:null}
+        flag=row.setting_value;enabledAt=row.updated_at;writes++;if(rows.some(r=>r.setting_key==='enabled'&&r.setting_value==='true'))master='true';return {error:null}
       },
     }
     return chain
@@ -64,6 +65,10 @@ test('scheduler toggle is admin-only, checks backlog and infrastructure, and per
     ready=false
     assert.equal((await patch('admin',{enabled:false})).status,200)
     assert.equal(await readAutomaticDelivery(db),false);assert.equal(master,'true');assert.equal(writes,2)
+    master='false';ready=true
+    assert.equal((await patch('admin',enable)).status,409)
+    assert.equal((await patch('admin',{...enable,enableMaster:true})).status,200)
+    assert.equal(master,'true');assert.equal(flag,'true');assert.equal(writes,3)
     down=true;assert.equal((await get('admin')).status,503);await assert.rejects(readAutomaticDelivery(db))
   }finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()))}
 })
