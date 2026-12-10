@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { dashboardApi } from '../lib/dashboardApi'
 
 type SchedulerStatus={mode:string;interval_seconds:number;enabled:boolean;mail_enabled:boolean;pending:number;old_pending:number;claimed:number;can_edit:boolean;running:boolean;healthy:boolean;last_completed_at:string|null;last_success_at:string|null;last_outcome:string|null}
-export default function AutomaticDeliveryControl(){
+export default function AutomaticDeliveryControl({onChange}:{onChange?:()=>void}){
   const [state,setState]=useState<SchedulerStatus|null>(null)
   const [saving,setSaving]=useState(false)
   const [confirm,setConfirm]=useState<SchedulerStatus|null>(null)
@@ -31,6 +31,7 @@ export default function AutomaticDeliveryControl(){
       await dashboardApi('/api/scheduler/status',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled,...(enabled?{expectedPending,confirmBacklog:true,enableMaster}:{})})})
       setConfirm(null)
       await load()
+      onChange?.()
     }catch(err){setConfirm(null);await load();setError(err instanceof Error?err.message:'Ayar kaydedilemedi.')}
     finally{setSaving(false)}
   }
@@ -44,7 +45,7 @@ export default function AutomaticDeliveryControl(){
     {state?.enabled&&state.mode==='internal'&&!state.healthy&&<span className="text-gray-400">5 dakikalık zamanlayıcı kontrolü bekleniyor; sunucu uykuda veya erişilemiyor olabilir.</span>}
     {state&&!state.mail_enabled&&<span className="text-gray-400">Genel gönderim kapalı. Açarken iki ayarı birlikte etkinleştirebilirsin.</span>}
     {state&&!state.can_edit&&<span className="text-gray-400">Değişiklik için yönetici yetkisi gerekir.</span>}
-    {state?.last_completed_at&&<span className="text-gray-400">Son otomatik kontrol: {new Date(state.last_completed_at).toLocaleString('tr-TR')}</span>}
+    {state&&<span className="text-gray-400">Son otomatik kontrol: {state.last_completed_at?new Date(state.last_completed_at).toLocaleString('tr-TR'):'Henüz yok'}</span>}
     {error&&<p role="alert" className="text-red-300">{error} <button type="button" className="underline" onClick={()=>void load()}>Yenile</button></p>}
     {confirm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <section role="dialog" aria-modal="true" aria-label="Otomatik gönderimi aç" className="max-w-md rounded-xl bg-gray-900 border border-gray-700 p-5 space-y-3 text-sm">
