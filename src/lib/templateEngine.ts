@@ -32,9 +32,12 @@ export function safeBrandUrl(value: string | null | undefined): string | null {
 }
 
 export const DEFAULT_SENDER_NAME = 'Turkish Tech Community'
+export const TTC_LOGO_PATH = '/branding/ttc-logo.jpg'
+// Keep this public HTTPS URL reachable for delivered messages during #33.
+export const TTC_LOGO_URL = 'https://orion-community-mail-bcze.onrender.com'+TTC_LOGO_PATH
 const legacySenderNames = new Set(['orion tech community','orion community','orion team mail worker'])
 // Only retire the identified legacy settings. Arbitrary custom assets, sites and
-// authored email bodies remain unchanged. No guessed TTC URL or logo is shipped.
+// authored email bodies remain unchanged. TTC fallback is the approved asset.
 export function resolveEmailBranding(settings: EmailBranding): EmailBranding {
   const name = settings.sender_name?.trim() || DEFAULT_SENDER_NAME
   const logo = safeBrandUrl(settings.sender_logo_url)
@@ -47,9 +50,10 @@ export function resolveEmailBranding(settings: EmailBranding): EmailBranding {
     } catch { return false }
   })()
   const retiredWebsite = website !== null && ['oriontechcommunity.com','www.oriontechcommunity.com'].includes(new URL(website).hostname)
+  const senderName = legacySenderNames.has(name.toLowerCase()) ? DEFAULT_SENDER_NAME : name
   return {
-    sender_name: legacySenderNames.has(name.toLowerCase()) ? DEFAULT_SENDER_NAME : name,
-    sender_logo_url: retiredLogo ? null : logo,
+    sender_name: senderName,
+    sender_logo_url: (retiredLogo ? null : logo) ?? (senderName === DEFAULT_SENDER_NAME ? TTC_LOGO_URL : null),
     sender_website: retiredWebsite ? null : website,
     sender_address: settings.sender_address || null,
   }
@@ -83,8 +87,11 @@ export function wrapWithEmailLayout(htmlContent: string, settings: EmailBranding
   const website = branding.sender_website
   const address = branding.sender_address
   const body = unwrapGeneratedLayout(htmlContent)
+  const ttc = branding.sender_name === DEFAULT_SENDER_NAME
+  const headerColor = ttc ? '#0b192c' : '#1a1a2e'
+  const logoWidth = ttc ? 220 : 160
   const logoHtml = logoUrl
-    ? `<img src="${escapeHtml(logoUrl)}" alt="${senderName}" width="160" style="display:block;width:160px;max-width:100%;height:auto;border:0;margin:0 auto;" />`
+    ? `<img src="${escapeHtml(logoUrl)}" alt="${senderName}" width="${logoWidth}" style="display:block;width:${logoWidth}px;max-width:100%;height:auto;border:0;margin:0 auto;" />`
     : ''
   const websiteHtml = website
     ? `<div style="margin-top:6px;"><a href="${escapeHtml(website)}" target="_blank" rel="noopener noreferrer" style="color:#666666;text-decoration:underline;">${escapeHtml(website)}</a></div>`
@@ -102,7 +109,7 @@ export function wrapWithEmailLayout(htmlContent: string, settings: EmailBranding
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f4;">
     <tr><td align="center" style="padding:16px 8px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;">
-        <tr><td align="center" bgcolor="#1a1a2e" style="background-color:#1a1a2e;padding:24px 16px;color:#ffffff;">
+        <tr><td align="center" bgcolor="${headerColor}" style="background-color:${headerColor};padding:24px 16px;color:#ffffff;${ttc ? 'border-top:3px solid #ef3340;border-bottom:3px solid #16c8ef;' : ''}">
           ${logoHtml}
           <div style="font-family:Arial,sans-serif;font-size:20px;line-height:28px;font-weight:bold;color:#ffffff;margin-top:8px;">${senderName}</div>
         </td></tr>
