@@ -31,13 +31,36 @@ export function safeBrandUrl(value: string | null | undefined): string | null {
   } catch { return null }
 }
 
-export function brandingFromSettings(map: Record<string,string>): EmailBranding {
+export const DEFAULT_SENDER_NAME = 'Turkish Tech Community'
+const legacySenderNames = new Set(['orion tech community','orion community','orion team mail worker'])
+// Only retire the identified legacy settings. Arbitrary custom assets, sites and
+// authored email bodies remain unchanged. No guessed TTC URL or logo is shipped.
+export function resolveEmailBranding(settings: EmailBranding): EmailBranding {
+  const name = settings.sender_name?.trim() || DEFAULT_SENDER_NAME
+  const logo = safeBrandUrl(settings.sender_logo_url)
+  const website = safeBrandUrl(settings.sender_website)
+  const retiredLogo = logo !== null && (() => {
+    try {
+      const url = new URL(logo)
+      return url.hostname.endsWith('.supabase.co') &&
+        decodeURIComponent(url.pathname) === '/storage/v1/object/public/Orion Tech Community/orion-tech-community-logo/orionlogo.png'
+    } catch { return false }
+  })()
+  const retiredWebsite = website !== null && ['oriontechcommunity.com','www.oriontechcommunity.com'].includes(new URL(website).hostname)
   return {
-    sender_name: map.sender_name?.trim() || 'Community',
-    sender_logo_url: safeBrandUrl(map.sender_logo_url),
-    sender_website: safeBrandUrl(map.sender_website),
-    sender_address: map.sender_address || null,
+    sender_name: legacySenderNames.has(name.toLowerCase()) ? DEFAULT_SENDER_NAME : name,
+    sender_logo_url: retiredLogo ? null : logo,
+    sender_website: retiredWebsite ? null : website,
+    sender_address: settings.sender_address || null,
   }
+}
+export function brandingFromSettings(map: Record<string,string>): EmailBranding {
+  return resolveEmailBranding({
+    sender_name: map.sender_name ?? '',
+    sender_logo_url: map.sender_logo_url ?? null,
+    sender_website: map.sender_website ?? null,
+    sender_address: map.sender_address ?? null,
+  })
 }
 
 export function escapeHtml(value: string): string {
@@ -54,10 +77,11 @@ function unwrapGeneratedLayout(html: string): string {
 }
 
 export function wrapWithEmailLayout(htmlContent: string, settings: EmailBranding): string {
-  const senderName = escapeHtml(settings.sender_name?.trim() || 'Community')
-  const logoUrl = safeBrandUrl(settings.sender_logo_url)
-  const website = safeBrandUrl(settings.sender_website)
-  const address = settings.sender_address
+  const branding = resolveEmailBranding(settings)
+  const senderName = escapeHtml(branding.sender_name)
+  const logoUrl = branding.sender_logo_url
+  const website = branding.sender_website
+  const address = branding.sender_address
   const body = unwrapGeneratedLayout(htmlContent)
   const logoHtml = logoUrl
     ? `<img src="${escapeHtml(logoUrl)}" alt="${senderName}" width="160" style="display:block;width:160px;max-width:100%;height:auto;border:0;margin:0 auto;" />`
