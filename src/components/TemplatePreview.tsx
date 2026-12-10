@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { staticPreviewHtml } from '../lib/previewHtml'
 import { dashboardApi } from '../lib/dashboardApi'
 import { brandingFromSettings, renderTemplate, wrapWithEmailLayout, type EmailBranding } from '../lib/templateEngine'
 import { Eye, Code, Maximize2 } from 'lucide-react'
@@ -10,6 +11,7 @@ const EXAMPLE_PARAMS: Record<string, string> = {
   join_date: '15.01.2024',
   task_name: 'Örnek Görev',
   deadline: '30.01.2024',
+  portal_url: 'https://example.invalid/?task=10000000-0000-4000-8000-000000000001',
   project_name: 'Örnek Proje',
   department_name: 'Yazılım Bölümü',
   area_name: 'Backend Alanı',
@@ -46,7 +48,7 @@ export default function TemplatePreview({
   },[])
   const rendered = useMemo(() => {
     const html=renderTemplate(htmlContent,EXAMPLE_PARAMS)
-    return branding?wrapWithEmailLayout(html,branding):html
+    return staticPreviewHtml(branding?wrapWithEmailLayout(html,branding):html)
   },[htmlContent,branding])
 
   const content = (
@@ -94,6 +96,7 @@ export default function TemplatePreview({
 
       {tab === 'preview' ? (
         <div className="border border-gray-700 rounded-xl overflow-hidden bg-gray-950">
+          <p className="text-xs text-gray-400 px-3 py-2">Örnek veriler kullanılır; bağlantılar önizlemede pasiftir.</p>
           <iframe
             title="template-preview"
             className="w-full min-h-[260px]"
