@@ -28,7 +28,7 @@ function formatDate(dateStr: string | null): string {
   })
 }
 
-type QueueListItem = { delivery_state?:string; delivery_claimed_at?:string|null; next_attempt_at?:string|null; last_attempt_at?:string|null; brevo_message_id?:string|null } & Pick<EmailQueueItem, 'id'|'recipient_email'|'recipient_name'|'template_code'|'priority'|'status'|'attempt_count'|'created_at'|'sent_at'|'error_message'>
+type QueueListItem = { template_display_name?:string; delivery_state?:string; delivery_claimed_at?:string|null; next_attempt_at?:string|null; last_attempt_at?:string|null; brevo_message_id?:string|null } & Pick<EmailQueueItem, 'id'|'recipient_email'|'recipient_name'|'template_code'|'priority'|'status'|'attempt_count'|'created_at'|'sent_at'|'error_message'>
 
 export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProps) {
   const [items, setItems] = useState<QueueListItem[]>([])
@@ -51,6 +51,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
     error_message: string | null
     recipient_email: string
     recipient_name: string | null
+    template_display_name?: string
     subject: string
     brevo_message_id: string | null
     html_content: string
@@ -275,15 +276,14 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
         <table className="mail-records queue-records w-full text-sm" aria-label="Mail kuyruğu">
           <thead>
             <tr className="border-b border-gray-700 bg-gray-900/50">
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-16">ID</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Alıcı Email</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">İsim</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Şablon</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Öncelik</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Durum</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Deneme sayısı</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Oluşturulma</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">İşlem</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Alıcı Email</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">İsim</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Şablon</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Öncelik</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Durum</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Deneme</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Oluşturulma</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">İşlem</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-700/50">
@@ -291,20 +291,19 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
               // Skeleton satırlar
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="animate-pulse">
-                  <td className="px-4 py-3.5"><div className="w-8 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5"><div className="w-36 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5"><div className="w-24 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5"><div className="w-28 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5"><div className="w-16 h-5 bg-gray-700 rounded-full" /></td>
-                  <td className="px-4 py-3.5"><div className="w-20 h-5 bg-gray-700 rounded-full" /></td>
-                  <td className="px-4 py-3.5"><div className="w-8 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5"><div className="w-32 h-4 bg-gray-700 rounded" /></td>
-                  <td className="px-4 py-3.5"><div className="w-16 h-8 bg-gray-700 rounded" /></td>
+                  <td className="px-2 py-2"><div className="w-36 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-2 py-2"><div className="w-24 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-2 py-2"><div className="w-28 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-2 py-2"><div className="w-16 h-5 bg-gray-700 rounded-full" /></td>
+                  <td className="px-2 py-2"><div className="w-20 h-5 bg-gray-700 rounded-full" /></td>
+                  <td className="px-2 py-2"><div className="w-8 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-2 py-2"><div className="w-32 h-4 bg-gray-700 rounded" /></td>
+                  <td className="px-2 py-2"><div className="w-16 h-8 bg-gray-700 rounded" /></td>
                 </tr>
               ))
             ) : error ? null : items.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-16 text-center">
+                <td colSpan={8} className="px-4 py-16 text-center">
                   <div className="flex flex-col items-center gap-3 text-gray-500">
                     <Inbox className="w-10 h-10 opacity-40" />
                     <p className="text-sm">
@@ -321,30 +320,27 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
                     item.status === 'failed' ? 'bg-red-500/5' : ''
                   }`}
                 >
-                  <td data-label="Kuyruk no" className="px-4 py-3.5 text-gray-500 font-mono text-xs">
-                    #{item.id}
-                  </td>
-                  <td data-label="Alıcı e-posta" className="px-4 py-3.5 text-gray-200 font-medium">
+                  <td data-label="Alıcı e-posta" className="px-2 py-2 text-gray-200 font-medium">
                     {item.recipient_email}
                   </td>
-                  <td data-label="İsim" className="px-4 py-3.5 text-gray-400">
+                  <td data-label="İsim" className="px-2 py-2 text-gray-400">
                     {item.recipient_name ? item.recipient_name : <span className="text-gray-600">—</span>}
                   </td>
-                  <td data-label="Şablon" className="px-4 py-3.5">
-                    <span className="font-mono text-xs text-indigo-300 bg-indigo-500/10 px-2 py-1 rounded-lg">
-                      {item.template_code}
+                  <td data-label="Şablon" className="px-2 py-2">
+                    <span className="text-xs font-medium text-indigo-300 bg-indigo-500/10 px-2 py-1 rounded-lg">
+                      {item.template_display_name || item.template_code.replace(/[_-]+/g, ' ')}
                     </span>
                   </td>
-                  <td data-label="Öncelik" className="px-4 py-3.5">
+                  <td data-label="Öncelik" className="px-2 py-2">
                     <PriorityBadge priority={item.priority} />
                   </td>
-                  <td data-label="Durum" className="px-4 py-3.5">
+                  <td data-label="Durum" className="px-2 py-2">
                     <div>
                       <StatusBadge status={item.status} />
                       {item.error_message && <p className="mt-1 text-xs text-red-300">{item.error_message}</p>}
                     </div>
                   </td>
-                  <td data-label="Deneme sayısı" className="px-4 py-3.5 text-center">
+                  <td data-label="Deneme sayısı" className="px-2 py-2 text-center">
                     <span className={`text-sm font-medium ${
                       item.attempt_count > 0 ? 'text-orange-400' : 'text-gray-500'
                     }`}>
@@ -356,16 +352,16 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
                       {item.delivery_state === 'retry_wait' && <span className="block text-gray-400 text-xs">Retry: {formatDate(item.next_attempt_at ?? null)}</span>}
                     </span>
                   </td>
-                  <td data-label="Oluşturulma" className="px-4 py-3.5 text-gray-500 text-xs">
+                  <td data-label="Oluşturulma" className="px-2 py-2 text-gray-500 text-xs">
                     {formatDate(item.created_at)}
                   </td>
-                  <td data-label="İşlemler" className="px-4 py-3.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <td data-label="İşlemler" className="px-2 py-2">
+                    <div className="flex flex-wrap items-center gap-1">
                       {item.status === 'pending' && !item.delivery_claimed_at && item.delivery_state !== 'retry_wait' ? (
                         <button
                           onClick={() => handleSendEmail(item.id)}
                           disabled={sendingId === item.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                           title="Bu maili hemen gönder"
                         >
                           {sendingId === item.id ? (
@@ -462,7 +458,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
             <div className="flex items-center justify-between gap-3 p-4 border-b border-gray-700">
               <div className="flex items-center gap-2">
                 <span className="text-white font-semibold">📧 Mail Detayı</span>
-                <span className="text-xs text-gray-400">#{selectedDetail.id}</span>
+                {selectedDetail.template_display_name && <span className="text-xs text-gray-400">{selectedDetail.template_display_name}</span>}
               </div>
               <button
                 type="button"
