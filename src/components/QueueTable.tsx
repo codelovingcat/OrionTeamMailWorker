@@ -1,3 +1,4 @@
+import { queueAction, remainingWait } from '../lib/queueAction'
 import { staticPreviewHtml } from '../lib/previewHtml'
 import { apiFetch } from '../lib/apiFetch'
 // Mail kuyruğu tablosu — filtreleme, sayfalama, otomatik yenileme
@@ -8,7 +9,7 @@ import { dashboardApi } from '../lib/dashboardApi'
 import { EmailQueueItem, StatusFilter } from '../lib/types'
 import StatusBadge from './StatusBadge'
 import PriorityBadge from './PriorityBadge'
-import { ChevronLeft, ChevronRight, RefreshCw, Loader2, Inbox, AlertTriangle, Send, Check, Trash2, Eye, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RefreshCw, Loader2, Inbox, AlertTriangle, Send, Check, Clock, AlertCircle, Trash2, Eye, X } from 'lucide-react'
 
 
 interface QueueTableProps {
@@ -252,13 +253,13 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
           <thead>
             <tr className="border-b border-gray-700 bg-gray-900/50">
               <th className="px-2 py-2">{cleanup.header}</th>
-              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Alıcı Email</th>
-              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">İsim</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Alıcı</th>
               <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Şablon</th>
               <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Öncelik</th>
               <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Durum</th>
               <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Deneme</th>
               <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Oluşturulma</th>
+              <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Gönderim</th>
               <th className="text-left px-2 py-2 text-xs font-medium text-gray-500 uppercase tracking-wider">İşlem</th>
             </tr>
           </thead>
@@ -298,12 +299,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
                   }`}
                 >
                   <td data-label="Seçim" className="px-2 py-2">{cleanup.checkbox(item.id)}</td>
-                  <td data-label="Alıcı e-posta" className="px-2 py-2 text-gray-200 font-medium">
-                    {item.recipient_email}
-                  </td>
-                  <td data-label="İsim" className="px-2 py-2 text-gray-400">
-                    {item.recipient_name ? item.recipient_name : <span className="text-gray-600">—</span>}
-                  </td>
+                  <td data-label="Alıcı" className="px-2 py-2"><div className="min-w-0">{item.recipient_name && <div className="font-medium text-gray-200">{item.recipient_name}</div>}<div className="text-xs text-gray-400">{item.recipient_email}</div></div></td>
                   <td data-label="Şablon" className="px-2 py-2">
                     <span className="text-xs font-medium text-indigo-300 bg-indigo-500/10 px-2 py-1 rounded-lg">
                       {item.template_display_name || item.template_code.replace(/[_-]+/g, ' ')}
@@ -327,46 +323,28 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
 
                       {item.delivery_state === 'review' && <span className="block text-amber-400 text-xs">İnceleme gerekli</span>}
                       {item.delivery_state === 'processing' && <span className="block text-blue-400 text-xs">İşleniyor</span>}
-                      {item.delivery_state === 'retry_wait' && <span className="block text-gray-400 text-xs">Retry: {formatDate(item.next_attempt_at ?? null)}</span>}
+                      {item.delivery_state === 'retry_wait' && <span className="block text-gray-400 text-xs">{item.attempt_count===0?'Planlanan gönderim':'Yeniden deneme'}: {formatDate(item.next_attempt_at ?? null)}</span>}
                     </span>
                   </td>
                   <td data-label="Oluşturulma" className="px-2 py-2 text-gray-500 text-xs">
                     {formatDate(item.created_at)}
                   </td>
+                  <td data-label="Gönderim" className="px-2 py-2 text-gray-400 text-xs">{formatDate(item.sent_at)}</td>
                   <td data-label="İşlemler" className="px-2 py-2">
                     <div className="flex flex-wrap items-center gap-1">
-                      {item.status === 'pending' && !item.delivery_claimed_at && item.delivery_state !== 'retry_wait' ? (
-                        <button
-                          onClick={() => handleSendEmail(item.id)}
-                          disabled={sendingId === item.id}
-                          className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          title="Bu maili hemen gönder"
-                        >
-                          {sendingId === item.id ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              Gönderiliyor...
-                            </>
-                          ) : (
-                            <>
-                              <Send className="w-3.5 h-3.5" />
-                              Gönder
-                            </>
-                          )}
+                      {queueAction(item)==='send' ? (
+                        <button type="button" onClick={()=>void handleSendEmail(item.id)} disabled={sendingId!==null} title="Manuel gönder" aria-label="Manuel gönder" className="p-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white disabled:opacity-50">
+                          {sendingId===item.id?<Loader2 className="w-4 h-4 animate-spin"/>:<Send className="w-4 h-4"/>}
                         </button>
-                      ) : item.status === 'sent' ? (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-700 text-gray-400 text-xs font-medium">
-                          <Check className="w-3.5 h-3.5" />
-                          Gönderilen
-                        </div>
-                      ) : (
-                        <div className="text-xs text-gray-500">—</div>
-                      )}
+                      ) : queueAction(item)==='sent' ? <span role="img" aria-label="Gönderildi" title="Gönderildi" className="text-emerald-400 p-1.5"><Check className="w-4 h-4"/></span>
+                      : queueAction(item)==='failed' ? <span role="img" aria-label="Başarısız" title="Başarısız" className="text-red-400 p-1.5"><AlertCircle className="w-4 h-4"/></span>
+                      : ['scheduled','retry'].includes(queueAction(item)) ? <span className="inline-flex items-center gap-1 text-xs text-amber-300" title={formatDate(item.next_attempt_at??null)}><Clock className="w-3.5 h-3.5 shrink-0"/>{remainingWait(item.next_attempt_at)}</span>
+                      : <span className="text-xs text-gray-400">{queueAction(item)==='review'?'İnceleme':queueAction(item)==='processing'?'İşleniyor':'—'}</span>}
                       <button
                         onClick={() => handleOpenDetail(item.id)}
                         disabled={detailLoading}
                         className="p-1.5 rounded-lg text-xs text-gray-300 hover:bg-gray-700/40 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        title="Detay"
+                        title="Detay" aria-label="Mail detayını göster"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
@@ -374,7 +352,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
                         onClick={() => void cleanup.clear('selected',item.id)}
                         disabled={!cleanup.admin || cleanup.busy || loading || !!item.delivery_claimed_at}
                         className="p-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        title="Sil"
+                        title="Sil" aria-label="Maili sil"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
