@@ -37,11 +37,11 @@ export default function AutomaticDeliveryControl(){
   const label=!state?'Durum alınamadı':!state.enabled?'Kapalı':!state.mail_enabled||state.mode==='disabled'?'Açık · altyapı kapalı':state.running?'Açık · çalışıyor':state.healthy?'Açık':'Açık · çalışma henüz doğrulanmadı'
   return <div className="flex flex-wrap items-center gap-2 text-xs">
     <span role="status" className={state?.enabled&&state.mail_enabled&&state.healthy?'text-emerald-300':'text-amber-300'}>Otomatik gönderim: {label}</span>
-    {state?.can_edit && <button type="button" disabled={saving||!!confirm||(!state.enabled&&(!state.mail_enabled||state.mode==='disabled'))} onClick={async()=>{if(state.enabled){await change(false)}else{const latest=await load();if(latest?.can_edit&&!latest.enabled&&latest.mail_enabled&&latest.mode!=='disabled')setConfirm(latest)}}} className="rounded-lg border border-gray-600 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-40">
+    {state?.can_edit && <button type="button" disabled={saving||!!confirm||(!state.enabled&&(!state.mail_enabled||state.mode==='disabled'))} onClick={async()=>{if(state.enabled){await change(false)}else{setSaving(true);try{const latest=await load();if(latest?.can_edit&&!latest.enabled&&latest.mail_enabled&&latest.mode!=='disabled')setConfirm(latest)}finally{setSaving(false)}}}} className="rounded-lg border border-gray-600 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-40">
       {saving?'Kaydediliyor…':state.enabled?'Otomatik gönderimi kapat':'Otomatik gönderimi aç'}
     </button>}
     {state?.enabled&&state.mode==='external'&&!state.healthy&&<span className="text-gray-400">Harici zamanlayıcı tetiklemesi bekleniyor.</span>}
-    {state?.enabled&&state.mode==='internal'&&!state.healthy&&<span className="text-gray-400">5 dakikalık zamanlayıcı kontrolü bekleniyor.</span>}
+    {state?.enabled&&state.mode==='internal'&&!state.healthy&&<span className="text-gray-400">5 dakikalık zamanlayıcı kontrolü bekleniyor; sunucu uykuda veya erişilemiyor olabilir.</span>}
     {state&&!state.mail_enabled&&<span className="text-gray-400">Genel mail gönderimi Ayarlar bölümünden etkinleştirilmelidir.</span>}
     {state?.last_completed_at&&<span className="text-gray-400">Son otomatik kontrol: {new Date(state.last_completed_at).toLocaleString('tr-TR')}</span>}
     {error&&<p role="alert" className="text-red-300">{error} <button type="button" className="underline" onClick={()=>void load()}>Yenile</button></p>}
