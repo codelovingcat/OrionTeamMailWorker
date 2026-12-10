@@ -8,6 +8,7 @@ INSERT INTO public.tasks (id,title,assignee_id,deadline) VALUES
  ('20000000-0000-4000-8000-000000000001','Portal integration <task>','10000000-0000-4000-8000-000000000001',now()+interval '30 minutes'),
  ('20000000-0000-4000-8000-000000000002','Overdue <task>','10000000-0000-4000-8000-000000000001',now()-interval '1 minute'),
  ('20000000-0000-4000-8000-000000000003','Completed <task>','10000000-0000-4000-8000-000000000001',now()-interval '2 minutes');
+SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',false);
 UPDATE public.tasks SET status='completed' WHERE id='20000000-0000-4000-8000-000000000003';
 
 -- Cleanup integration inserts manual queue records, so seed their FK target.
