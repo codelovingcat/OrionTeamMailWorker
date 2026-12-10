@@ -2,6 +2,7 @@
 // key-value formatından EmailSettings objesine dönüştürür
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { resolveEmailBranding } from '../../src/lib/templateEngine'
 
 export interface EmailSettings {
   brevo_api_key: string
@@ -53,13 +54,15 @@ export async function loadEmailSettings(supabase: SupabaseClient): Promise<Email
   return {
     brevo_api_key: settingsMap['brevo_api_key'] ?? '',
     sender_email: settingsMap['sender_email'] ?? '',
-    sender_name: settingsMap['sender_name'] ?? '',
+    ...resolveEmailBranding({
+      sender_name: settingsMap['sender_name'] ?? '',
+      sender_logo_url: settingsMap['sender_logo_url'] ?? null,
+      sender_website: settingsMap['sender_website'] ?? null,
+      sender_address: settingsMap['sender_address'] ?? null,
+    }),
     daily_limit: parseInt(settingsMap['daily_limit'] ?? '300', 10),
     retry_limit: parseInt(settingsMap['retry_limit'] ?? '3', 10),
     enabled: settingsMap['enabled'] === 'true',
 
-    sender_logo_url: settingsMap['sender_logo_url'] ?? null,
-    sender_website: settingsMap['sender_website'] ?? null,
-    sender_address: settingsMap['sender_address'] ?? null,
   }
 }
