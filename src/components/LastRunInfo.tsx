@@ -1,5 +1,6 @@
 // Son çalışma zamanı ve günlük istatistik bilgisi
 
+import AutomaticDeliveryControl from './AutomaticDeliveryControl'
 import { DashboardStats } from '../lib/types'
 import { Clock, TrendingUp } from 'lucide-react'
 
@@ -20,20 +21,11 @@ function timeAgo(dateStr: string | null): string {
 }
 
 export default function LastRunInfo({ stats, loading }: LastRunInfoProps) {
-  if (loading || !stats) {
-    return (
-      <div className="bg-gray-800 border border-gray-700 rounded-2xl p-4 animate-pulse">
-        <div className="flex items-center gap-4">
-          <div className="w-48 h-4 bg-gray-700 rounded" />
-          <div className="w-40 h-4 bg-gray-700 rounded" />
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-2xl px-5 py-4">
+          <div className="bg-gray-800 border border-gray-700 rounded-2xl px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        {loading||!stats?<span className="text-xs text-gray-400">Gönderim istatistikleri {loading?'yükleniyor…':'alınamadı'}</span>:<>
+
         <div className="flex flex-wrap items-center gap-2.5 text-sm">
           <div className="w-7 h-7 bg-blue-500/20 text-blue-400 rounded-lg flex items-center justify-center">
             <TrendingUp className="w-3.5 h-3.5" />
@@ -68,7 +60,9 @@ export default function LastRunInfo({ stats, loading }: LastRunInfoProps) {
             </span>
           )}
         </div>
-
+        </>}
+        <div className="w-px h-4 bg-gray-700 hidden sm:block" />
+        <AutomaticDeliveryControl />
       </div>
     </div>
   )
