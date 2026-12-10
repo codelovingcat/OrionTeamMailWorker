@@ -181,42 +181,56 @@ System templates are protected from deletion and their template codes cannot be 
 
 ---
 
-## Email Rendering
+## Dynamic Email Templating System
 
-The project includes a lightweight template rendering engine located in:
+The application uses a **custom, lightweight TypeScript template engine** with Mustache-style double-curly-brace syntax for template variables. It does not depend on Mustache, Handlebars, Liquid, or another external template engine.
 
-```text
-src/lib/templateEngine.ts
+The implementation lives in [src/lib/templateEngine.ts](src/lib/templateEngine.ts):
+
+* `renderTemplate()` renders the HTML body.
+* `renderSubject()` renders the email subject.
+* Both use regular-expression-based substitution of `{{variable_name}}` with values from a parameter map, including repeated variables and optional whitespace inside the braces.
+* `wrapWithEmailLayout()` applies the shared email layout using configurable sender branding.
+
+### Template variables and data binding
+
+Reusable subjects and HTML bodies are stored in `email_templates`. Each queue item selects a template using `template_code` and supplies runtime values through `email_queue.template_params`.
+
+Example template:
+
+```html
+<h1>Aramıza hoş geldin, {{member_name}}!</h1>
+<p>Katılım tarihi: {{join_date}}</p>
 ```
 
-It provides:
+Example runtime parameters:
 
-### Placeholder rendering
-
-```text
-{{variable}}
+```json
+{
+  "member_name": "Deniz",
+  "join_date": "10.12.2026"
+}
 ```
 
-### Subject rendering
+The engine substitutes these values into the subject and body before delivery. The same template can therefore be reused for different recipients without modifying its source.
 
-Template placeholders can also be used inside subject lines.
+### Template variable contracts
 
-### Shared email layout
+The server-side [template contract](server/lib/templateContract.ts) defines required variables for known producer workflows and discovers additional variables in the stored subject and HTML body. The queue renderer validates active templates and required parameters before rendering; missing or invalid required values cause the queue item to fail rather than sending an incomplete email. The lower-level rendering functions replace unmatched variables with an empty string when called directly.
 
-Before an email is sent, its HTML content can be wrapped inside a consistent configurable branded email layout.
+The dashboard's [PlaceholderHelper](src/components/PlaceholderHelper.tsx) provides a code-defined list of insertable template variables for supported template codes. These lists are currently maintained in TypeScript, not in a separate template-variable catalog table.
 
-The generated layout includes:
+The custom renderer supports flat variable substitution rather than the full Mustache language (e.g., sections, loops, or partials). It does not automatically HTML-escape all substitutions; the server contract explicitly escapes values for portal templates and validates their portal URLs.
 
-* Header
-* Optional sender logo
-* Sender name
-* Email body
-* Optional website
-* Optional sender address
-* Footer
-* Current year
+### Rendering flow
 
-This keeps email formatting consistent across different application workflows.
+```text
+email_templates + email_queue.template_params
+    -> Validate template and required variables
+    -> Render subject and HTML
+    -> Apply shared email layout
+    -> Deliver through Brevo
+```
 
 ---
 
