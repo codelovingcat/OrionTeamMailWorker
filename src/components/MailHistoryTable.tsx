@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ManualEmail } from '../lib/types'
 import { useMailCleanup } from '../lib/useMailCleanup'
 import { dashboardApi } from '../lib/dashboardApi'
-import { ChevronLeft, ChevronRight, Eye, X, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, Trash2 } from 'lucide-react'
 
 const PAGE_LIMIT = 20
 
@@ -38,6 +38,8 @@ export default function MailHistoryTable() {
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / limit)), [limit, total])
 
+  useEffect(()=>{if(!loading && page>totalPages)setPage(totalPages)},[page,totalPages,loading])
+
   const currentRequest = useRef<AbortController | null>(null)
   useEffect(() => () => currentRequest.current?.abort(), [])
 
@@ -62,7 +64,7 @@ export default function MailHistoryTable() {
     }
   }
 
-  const cleanup = useMailCleanup('history',data.filter(m=>m.status==='sent'||m.status==='failed'),String(page),()=>void fetchData(page))
+  const cleanup = useMailCleanup('history',data.filter(m=>m.status==='sent'||m.status==='failed'),String(page),()=>void fetchData(page),'all',loading)
 
   useEffect(() => {
     void fetchData(page)
@@ -178,7 +180,7 @@ export default function MailHistoryTable() {
                         <button
                           type="button"
                           onClick={() => void cleanup.clear('selected',m.id)}
-                          disabled={!cleanup.admin || cleanup.busy || m.status==='pending'}
+                          disabled={!cleanup.admin || cleanup.busy || loading || m.status==='pending'}
                           className="p-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
                           title="Sil"
                         >
@@ -198,7 +200,7 @@ export default function MailHistoryTable() {
         <div className="flex items-center justify-between px-5 py-4 border-t border-gray-700">
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1 || loading}
+            disabled={page <= 1 || loading || cleanup.busy}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <ChevronLeft className="w-4 h-4" /> Önceki
@@ -208,7 +210,7 @@ export default function MailHistoryTable() {
           </div>
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages || loading}
+            disabled={page >= totalPages || loading || cleanup.busy}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             Sonraki <ChevronRight className="w-4 h-4" />
