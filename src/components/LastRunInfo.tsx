@@ -1,6 +1,5 @@
 // Son çalışma zamanı ve günlük istatistik bilgisi
 
-import AutomaticDeliveryControl from './AutomaticDeliveryControl'
 import { DashboardStats } from '../lib/types'
 import { Clock, TrendingUp } from 'lucide-react'
 
@@ -70,7 +69,6 @@ export default function LastRunInfo({ stats, loading }: LastRunInfoProps) {
           )}
         </div>
 
-        <AutomaticDeliveryControl />
       </div>
     </div>
   )
