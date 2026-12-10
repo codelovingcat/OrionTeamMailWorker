@@ -6,3 +6,8 @@ INSERT INTO public.email_settings (setting_key,setting_value) VALUES
 ON CONFLICT (setting_key) DO UPDATE SET setting_value=excluded.setting_value;
 INSERT INTO public.tasks (title, assignee_id, deadline)
 VALUES ('Portal integration <task>', '10000000-0000-4000-8000-000000000001', now()+interval '30 minutes');
+
+-- Cleanup integration inserts manual queue records, so seed their FK target.
+INSERT INTO public.email_templates (template_code,template_name,subject,html_content,is_active)
+VALUES ('manual_compose','Manual compose fixture','{{subject}}','{{html_content}}',true)
+ON CONFLICT (template_code) DO NOTHING;
