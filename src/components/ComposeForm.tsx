@@ -9,7 +9,7 @@ import type { Recipient, SendResult, EmailTemplate } from '../lib/types'
 import RecipientInput from './RecipientInput'
 import ComposeEditor from './ComposeEditor'
 import SenderLogo from './SenderLogo'
-import { brandingFromSettings, type EmailBranding } from '../lib/templateEngine'
+import { brandingFromSettings, DEFAULT_SENDER_NAME, type EmailBranding } from '../lib/templateEngine'
 import { Loader2, Trash2 } from 'lucide-react'
 
 
@@ -282,7 +282,7 @@ export default function ComposeForm({ onQueued }: { onQueued: (ids: number[]) =>
           <div className="text-sm font-medium text-gray-200">Gönderen</div>
           <div className="bg-gray-900 border border-gray-700 rounded-xl p-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <SenderLogo url={senderInfo?.sender_logo_url} name={senderInfo?.sender_name ?? 'Community'}/>
+              <SenderLogo url={senderInfo?.sender_logo_url} name={senderInfo?.sender_name ?? DEFAULT_SENDER_NAME}/>
               <div>
                 <div className="text-sm text-white font-medium">{senderInfo ? senderInfo.sender_name : senderLoading ? 'Yükleniyor...' : 'Gönderici bilgisi alınamadı'}</div>
                 {/*<div className="text-xs text-gray-400 font-mono">{senderInfo ? senderInfo.email : ''}</div>*/}
