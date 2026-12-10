@@ -60,6 +60,7 @@ router.get('/queue/:id/detail', async (req, res) => {
       .from('email_queue')
       .select('*')
       .eq('id', queueId)
+      .is('dashboard_hidden_at', null)
       .maybeSingle()
 
     if (fetchError) { res.status(503).json({success:false,code:'DATABASE_UNAVAILABLE',error:'Kuyruk okunamadı'}); return }
