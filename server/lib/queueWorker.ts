@@ -11,11 +11,11 @@ import type { EmailQueueItem, EmailTemplate } from '../../src/lib/types'
 const store: QueueStore = {
   settings: () => loadEmailSettings(supabase),
   async candidates(limit, retryLimit, id) {
-    const exhausted = await supabase.from('email_queue').update({status:'failed',error_message:'Retry limit exhausted',updated_at:new Date().toISOString()}).eq('status','pending').is('delivery_claim_token',null).gte('attempt_count',retryLimit)
+    const exhausted = await supabase.from('email_queue').update({status:'failed',error_message:'Retry limit exhausted',updated_at:new Date().toISOString()}).eq('status','pending').is('delivery_claim_token',null).is('dashboard_hidden_at',null).gte('attempt_count',retryLimit)
     if(exhausted.error) throw Error('Exhausted job transition failed')
     if(limit===0) return []
     let query = supabase.from('email_queue').select('*')
-      .eq('status', 'pending').is('delivery_claim_token', null)
+      .eq('status', 'pending').is('delivery_claim_token', null).is('dashboard_hidden_at',null)
       .lte('next_attempt_at', new Date().toISOString()).lt('attempt_count', retryLimit)
     if (id !== undefined) query = query.eq('id', id)
     const { data, error } = await query.order('priority', { ascending: false })
@@ -48,7 +48,7 @@ const store: QueueStore = {
       delivery_claim_token: randomUUID(), delivery_claimed_at: now,
       idempotency_key: (item as EmailQueueItem & {idempotency_key?:string|null}).idempotency_key ?? 'queue-row:'+item.id,
       attempt_count: item.attempt_count + 1, last_attempt_at: now, updated_at: now, error_message: null,
-    }).eq('id', item.id).eq('status', 'pending').is('delivery_claim_token', null)
+    }).eq('id', item.id).eq('status', 'pending').is('delivery_claim_token', null).is('dashboard_hidden_at',null)
       .eq('attempt_count', item.attempt_count).lt('attempt_count', retryLimit)
       .lte('next_attempt_at', now).select('*').maybeSingle()
     if (error) throw new Error('Queue claim failed')

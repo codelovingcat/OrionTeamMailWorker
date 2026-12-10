@@ -40,7 +40,9 @@ composeHistoryRouter.get('/', async (req, res) => {
   const { data, error, count } = await supabase
     .from('manual_emails')
     .select('id,sender_name,sender_email,to_emails,cc_emails,subject,html_content,status,brevo_message_ids,error_message,sent_by,sent_at,created_at', { count: 'exact' })
+    .is('dashboard_hidden_at',null)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(from, from + limit - 1)
 
   if (error) {
@@ -62,30 +64,13 @@ composeHistoryRouter.get('/', async (req, res) => {
  * Mail geçmişinden belirli bir maili siler
  * DELETE /compose-history/:id
  */
-composeHistoryRouter.delete('/:id', async (req, res) => {
-  const id = parseInt(req.params.id as string, 10)
-
-  if (isNaN(id)) {
-    return res.status(400).json({ success: false, error: 'Geçersiz ID' })
-  }
-
-  try {
-    const { error } = await supabase
-      .from('manual_emails')
-      .delete()
-      .eq('id', id)
-
-    if (error) {
-      return res.status(500).json({ success: false, error: 'Geçmiş silinemedi' })
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: 'Mail başarıyla silindi'
-    })
-  } catch {
-    const errorMsg = 'Geçmiş silinemedi'
-    return res.status(500).json({ success: false, error: errorMsg })
-  }
+composeHistoryRouter.delete('/:id', async (req,res) => {
+  if (res.locals.operator?.role !== 'admin') return res.status(403).json({success:false,error:'Yönetici yetkisi gerekir'})
+  const id = Number(req.params.id)
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({success:false,error:'Geçersiz ID'})
+  const {data,error} = await supabase.rpc('clear_mail_dashboard',{p_kind:'history',p_ids:[id]})
+  if(error) return res.status(503).json({success:false,error:'Geçmiş kaldırılamadı'})
+  if(!data?.affected) return res.status(409).json({success:false,error:'Kayıt bulunamadı veya işlemde'})
+  return res.json({success:true,...data})
 })
 
