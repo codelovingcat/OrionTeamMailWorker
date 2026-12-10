@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: codelovingcat/community-task-management
-          ref: c076faa46dd27dc0569f879a499ad4ae8bf857b7
+          ref: beb8687b11425558dfa289291de3005df5aa315c
           path: task-manager
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
