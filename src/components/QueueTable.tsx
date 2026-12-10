@@ -162,8 +162,10 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
     }
   }, [page, statusFilter, fetchData])
 
-  const cleanup = useMailCleanup('queue',items.filter(item=>!item.delivery_claimed_at),`${page}:${statusFilter}`,()=>{if(onAttempt)onAttempt();else void fetchData(page,statusFilter)},statusFilter)
+  const cleanup = useMailCleanup('queue',items.filter(item=>!item.delivery_claimed_at),`${page}:${statusFilter}`,()=>{if(onAttempt)onAttempt();else void fetchData(page,statusFilter)},statusFilter,loading)
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT))
+
+  useEffect(()=>{if(!loading && page>totalPages)setPage(totalPages)},[page,totalPages,loading])
 
   const handleFilterChange = (f: StatusFilter) => {
     setStatusFilter(f)
@@ -196,6 +198,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
               <button
                 key={tab.key}
                 onClick={() => handleFilterChange(tab.key)}
+                disabled={cleanup.busy}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                   statusFilter === tab.key
                     ? 'bg-gray-700 text-white shadow'
@@ -367,7 +370,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
                       </button>
                       <button
                         onClick={() => void cleanup.clear('selected',item.id)}
-                        disabled={!cleanup.admin || cleanup.busy || !!item.delivery_claimed_at}
+                        disabled={!cleanup.admin || cleanup.busy || loading || !!item.delivery_claimed_at}
                         className="p-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Sil"
                       >
@@ -388,7 +391,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
         <div className="flex items-center justify-between px-5 py-4 border-t border-gray-700">
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1 || loading}
+            disabled={page <= 1 || loading || cleanup.busy}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -408,7 +411,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
 
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages || loading}
+            disabled={page >= totalPages || loading || cleanup.busy}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             Sonraki
