@@ -22,7 +22,7 @@ export default function AutomaticDeliveryControl({onChange}:{onChange?:()=>void}
   }
   useEffect(()=>{
     void load()
-    const timer=window.setInterval(()=>{void load()},30_000)
+    const timer=window.setInterval(()=>{void load()},300_000)
     return ()=>{window.clearInterval(timer);current.current?.abort()}
   },[])
   async function change(enabled:boolean,expectedPending?:number,enableMaster=false){
