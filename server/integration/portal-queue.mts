@@ -46,6 +46,9 @@ try {
     assert.equal(payload.to[0].email, 'admin@example.invalid')
     assert.ok(payload.htmlContent?.includes('https://portal.example.invalid/?task='))
     assert.ok(payload.htmlContent?.includes('Portal integration &lt;task&gt;'))
+    assert.ok(payload.htmlContent?.includes('teslim tarihiniz:'))
+    assert.ok(payload.htmlContent?.includes('>Göreve git</a>'))
+    assert.ok(!payload.htmlContent?.includes('Görevi görüntüle'))
     const id = 'fixture-' + (deliveries.length + 1)
     deliveries.push(id)
     return {messageId: id}
