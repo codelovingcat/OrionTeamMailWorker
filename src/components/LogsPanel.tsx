@@ -9,6 +9,7 @@ interface LogEntry {
   id: number
   queue_id: number
   recipient_email: string
+  recipient_name?: string|null
   template_code: string
   template_display_name?: string
   event_type: string
@@ -105,7 +106,7 @@ export default function LogsPanel() {
           <tbody className="divide-y divide-gray-700">
             {loading?<tr><td colSpan={6} className="p-5 text-gray-400">Loglar yükleniyor…</td></tr>:error?null:logs.length===0?<tr><td colSpan={6} className="p-5 text-gray-400">Henüz log kaydı yok</td></tr>:logs.map(log=><tr key={log.id} className="hover:bg-gray-700/20">
               <td data-label="Seçim" className="py-2">{cleanup.checkbox(log.id)}</td>
-              <td data-label="Alıcı" className="py-2 text-gray-200">{log.recipient_email}</td>
+              <td data-label="Alıcı" className="py-2 text-gray-200"><div>{log.recipient_name&&<p className="font-medium">{log.recipient_name}</p>}<p className="text-xs text-gray-400">{log.recipient_email}</p></div></td>
               <td data-label="Şablon" className="py-2 text-indigo-300">{log.template_display_name||log.template_code.replace(/[_-]+/g,' ')}</td>
               <td data-label="Sonuç" className="py-2">{log.event_type==='sent'?<span className="inline-flex gap-1 items-center text-emerald-400"><CheckCircle size={15}/>Gönderildi</span>:<span className="inline-flex gap-1 items-center text-red-400"><XCircle size={15}/>Başarısız</span>}{log.event_data.error!=null&&<p className="text-xs text-red-300">{String(log.event_data.error)}</p>}</td>
               <td data-label="Gönderim / deneme tarihi" className="py-2 text-xs text-gray-400">{formatDate(log.created_at)}</td>
