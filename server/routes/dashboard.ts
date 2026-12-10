@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { RecipientSearchResult } from '../../src/lib/types'
 import { deliveryState, safeDeliveryReason, REVIEW_AFTER_MS } from '../lib/deliveryState'
 import { templateDisplayName, templateNamesFor } from '../lib/templateDisplayName'
+import { isRetiredBrandSetting } from '../../src/lib/templateEngine'
 import { payloadHash } from '../lib/manualIdempotency'
 
 const publicKeys = ['sender_email', 'sender_name', 'sender_logo_url', 'sender_website', 'sender_address', 'daily_limit', 'retry_limit', 'enabled'] as const
@@ -63,11 +64,23 @@ export function createDashboardRouter(db: SupabaseClient) {
     if (typeof req.body?.value !== 'string' || /[\x00-\x1f\x7f]/.test(req.body.value)) return invalid(res)
     const parsed = schema.safeParse(req.body.value)
     if (!parsed.success) return invalid(res)
+    if((key==='sender_logo_url'||key==='sender_website')&&isRetiredBrandSetting(key,parsed.data))return fail(res,400,'RETIRED_BRAND','Eski veya geçersiz marka URL’sini kaydedemezsiniz.')
     try {
       const { error } = await db.from('email_settings').upsert({ setting_key: key, setting_value: parsed.data, updated_at: new Date().toISOString() }, { onConflict: 'setting_key' })
       if (error) return unavailable(res)
       res.json({ success: true })
     } catch { unavailable(res) }
+  })
+  router.post('/settings/retired-brand/:key',async(req,res)=>{
+    if(res.locals.operator.role!=='admin')return fail(res,403,'FORBIDDEN','Ayarları yalnızca admin değiştirebilir.')
+    const key=req.params.key, expected=req.body?.expected
+    if((key!=='sender_logo_url'&&key!=='sender_website')||typeof expected!=='string'||expected.length>2048||!isRetiredBrandSetting(key,expected))return invalid(res)
+    try{
+      const {data,error}=await db.from('email_settings').update({setting_value:'',updated_at:new Date().toISOString()}).eq('setting_key',key).eq('setting_value',expected).select('setting_key')
+      if(error)return unavailable(res)
+      if(data?.length!==1)return fail(res,409,'SETTINGS_CHANGED','Ayar değişmiş. Yenileyip tekrar kontrol edin.')
+      res.json({success:true})
+    }catch{unavailable(res)}
   })
   router.get('/stats', async (_req, res) => {
     const today = new Date()
