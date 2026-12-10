@@ -1,12 +1,12 @@
-import { apiFetch } from '../lib/apiFetch'
 // MailHistoryTable — gönderim geçmişi tablosu
 
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ManualEmail } from '../lib/types'
+import { useMailCleanup } from '../lib/useMailCleanup'
 import { dashboardApi } from '../lib/dashboardApi'
-import { ChevronLeft, ChevronRight, Loader2, Eye, X, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, X, Trash2 } from 'lucide-react'
 
 const PAGE_LIMIT = 20
 
@@ -35,8 +35,6 @@ export default function MailHistoryTable() {
   const [loading, setLoading] = useState<boolean>(true)
   const [loadError, setLoadError] = useState<string|null>(null)
   const [selectedMail, setSelectedMail] = useState<ManualEmail | null>(null)
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
-  const [deleting, setDeleting] = useState<boolean>(false)
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / limit)), [limit, total])
 
@@ -64,39 +62,7 @@ export default function MailHistoryTable() {
     }
   }
 
-  const handleDeleteMail = async (id: number) => {
-    setDeleting(true)
-    try {
-      const response = await apiFetch(`/api/compose-history/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      })
-
-      // SPA fallback bazen HTML döndürebilir. JSON parse etmeden önce içeriği kontrol edelim.
-      const contentType = response.headers.get('content-type') ?? ''
-      const isJson = contentType.includes('application/json')
-
-      const result = isJson ? await response.json() : null
-      const text = !isJson ? await response.text().catch(() => '') : ''
-
-      if (!response.ok) {
-        const msg = (result && 'error' in result ? (result as any).error : null) ?? (text || null) ?? 'Mail silinemedi'
-        throw new Error(typeof msg === 'string' ? msg : 'Mail silinemedi')
-      }
-
-
-      // Listesini yenile
-      await fetchData(page)
-      setDeleteConfirmId(null)
-    } catch (err) {
-      console.error('Mail silme hatası:', err)
-      alert(err instanceof Error ? err.message : 'Silme işlemi başarısız oldu')
-    } finally {
-      setDeleting(false)
-    }
-  }
+  const cleanup = useMailCleanup('history',data.filter(m=>m.status==='sent'||m.status==='failed'),String(page),()=>void fetchData(page))
 
   useEffect(() => {
     void fetchData(page)
@@ -127,10 +93,12 @@ export default function MailHistoryTable() {
         </div>
       </div>
 
+      {cleanup.toolbar}
       <div className="min-w-0">
         <table className="mail-records history-records w-full text-sm" aria-label="Manuel gönderim geçmişi">
           <thead>
             <tr className="border-b border-gray-700 bg-gray-900/50">
+              <th className="px-2 py-2">{cleanup.header}</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Tarih</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Konu</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Alıcılar</th>
@@ -144,6 +112,7 @@ export default function MailHistoryTable() {
             {loading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i} className="animate-pulse">
+                  <td className="px-2 py-2" />
                   <td className="px-4 py-3.5"><div className="w-28 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-48 h-4 bg-gray-700 rounded" /></td>
                   <td className="px-4 py-3.5"><div className="w-56 h-4 bg-gray-700 rounded" /></td>
@@ -154,7 +123,7 @@ export default function MailHistoryTable() {
               ))
             ) : loadError ? null : data.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-16 text-center">
+                <td colSpan={7} className="px-4 py-16 text-center">
                   <div className="flex flex-col items-center gap-2 text-gray-500">
                     <div className="text-sm">Henüz kayıt yok</div>
                   </div>
@@ -165,6 +134,7 @@ export default function MailHistoryTable() {
                 const sb = statusBadge(m.status)
                 return (
                   <tr key={m.id} className="hover:bg-gray-700/30 transition-colors">
+                    <td data-label="Seçim" className="px-2 py-2">{cleanup.checkbox(m.id)}</td>
                     <td data-label="Tarih" className="px-4 py-3.5 text-gray-500 text-xs">{formatDate(m.created_at)}</td>
                     <td data-label="Konu" className="px-4 py-3.5 text-gray-200">{m.subject}</td>
                     <td data-label="Alıcılar" className="px-4 py-3.5">
@@ -207,7 +177,8 @@ export default function MailHistoryTable() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setDeleteConfirmId(m.id)}
+                          onClick={() => void cleanup.clear('selected',m.id)}
+                          disabled={!cleanup.admin || cleanup.busy || m.status==='pending'}
                           className="p-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
                           title="Sil"
                         >
@@ -325,56 +296,7 @@ export default function MailHistoryTable() {
         </div>
       )}
 
-      {deleteConfirmId !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl overflow-hidden">
-            <div className="p-6 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center">
-                  <Trash2 className="w-5 h-5 text-red-400" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-white">Maili Sil</h3>
-                  <p className="text-xs text-gray-400 mt-1">Bu işlem geri alınamaz</p>
-                </div>
-              </div>
 
-              <p className="text-sm text-gray-300">
-                Bu maili kalıcı olarak silmek istediğinize emin misiniz?
-              </p>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDeleteConfirmId(null)}
-                  disabled={deleting}
-                  className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  İptal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteMail(deleteConfirmId)}
-                  disabled={deleting}
-                  className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2"
-                >
-                  {deleting ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Siliniyor...
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Sil
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
