@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {brandingFromSettings,resolveEmailBranding,safeBrandUrl,wrapWithEmailLayout} from '../../src/lib/templateEngine'
+import {brandingFromSettings,resolveEmailBranding,safeBrandUrl,wrapWithEmailLayout,TTC_LOGO_URL} from '../../src/lib/templateEngine'
 
 const brand={sender_name:'Orion & "Team"',sender_logo_url:'https://assets.example.invalid/logo.png?x=1&y=2',sender_website:'https://example.invalid/',sender_address:'<Office>'}
 test('shared wrapper preserves authored body and uses escaped configured HTTPS branding with inline image sizing',()=>{
@@ -39,7 +39,9 @@ test('legacy configured Orion assets are retired while TTC name and custom conte
  const retired={sender_name:'Orion Tech Community',sender_logo_url:logo,sender_website:'https://oriontechcommunity.com',sender_address:null}
  const resolved=resolveEmailBranding(retired)
  assert.equal(resolved.sender_name,'Turkish Tech Community')
- assert.equal(resolved.sender_logo_url,null)
+ assert.equal(resolved.sender_logo_url,TTC_LOGO_URL)
+ assert.ok(wrapWithEmailLayout('<p>Test</p>',retired).includes('width="220"'))
+ assert.ok(wrapWithEmailLayout('<p>Test</p>',retired).includes('#0b192c'))
  assert.equal(resolved.sender_website,null)
  const body='<p>Authored Orion research note</p>'
  const html=wrapWithEmailLayout(body,retired)
@@ -49,4 +51,13 @@ test('legacy configured Orion assets are retired while TTC name and custom conte
  const newHtml=wrapWithEmailLayout(html,newBrand)
  assert.ok(newHtml.includes('ttc.png'));assert.ok(newHtml.includes('https://example.invalid/'));assert.ok(newHtml.includes(body))
  assert.equal(newHtml.split('orion-mail-layout:v2').length-1,1)
+})
+
+test('approved TTC logo is present in the public build source and fallback remains configurable',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const {createHash}=await import('node:crypto')
+ const bytes=await readFile(new URL('../../public/branding/ttc-logo.jpg',import.meta.url))
+ assert.equal(createHash('sha1').update('blob '+bytes.length+'\\0'.replace('\\0','\0')).update(bytes).digest('hex'),'0e970ddcda94a5f0cf763489f450dd39ead995ae')
+ assert.equal(brandingFromSettings({sender_name:'Turkish Tech Community'}).sender_logo_url,TTC_LOGO_URL)
+ assert.equal(brandingFromSettings({sender_name:'Custom Sender'}).sender_logo_url,null)
 })
