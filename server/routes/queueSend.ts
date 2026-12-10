@@ -15,16 +15,13 @@ router.post('/queue/:id/send', async (req, res) => {
 })
 
 router.delete('/queue/:id', async (req, res) => {
+  if (res.locals.operator?.role !== 'admin') { res.status(403).json({success:false,error:'Yönetici yetkisi gerekir'}); return }
   const id = Number(req.params.id)
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    res.status(400).json({ success: false, error: 'Geçersiz ID' })
-    return
-  }
-  const { data, error } = await supabase.from('email_queue').delete()
-    .eq('id', id).is('delivery_claim_token', null).select('id').maybeSingle()
-  if (error) { res.status(500).json({ success: false, error: 'Kuyruk kaydı silinemedi' }); return }
-  if (!data) { res.status(409).json({ success: false, error: 'Kayıt bulunamadı veya işlemde' }); return }
-  res.json({ success: true, message: 'Mail kuyruktan silindi' })
+  if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({success:false,error:'Geçersiz ID'}); return }
+  const {data,error} = await supabase.rpc('clear_mail_dashboard',{p_kind:'queue',p_ids:[id]})
+  if (error) { res.status(503).json({success:false,error:'Kuyruk kaydı kaldırılamadı'}); return }
+  if (!data?.affected) { res.status(409).json({success:false,error:'Kayıt bulunamadı veya işlemde'}); return }
+  res.json({success:true,...data})
 })
 
 export { router as queueSendRouter }
