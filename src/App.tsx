@@ -57,7 +57,7 @@ export default function App() {
 
   useEffect(() => {
     void fetchStats()
-    const timer=window.setInterval(()=>void fetchStats(true),30_000)
+    const timer=window.setInterval(()=>void fetchStats(true),300_000)
     return ()=>{window.clearInterval(timer);statsRequest.current?.abort()}
   }, [fetchStats])
 
