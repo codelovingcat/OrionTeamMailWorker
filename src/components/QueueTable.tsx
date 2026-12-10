@@ -154,11 +154,11 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
     void fetchData(page, statusFilter)
   }, [page, statusFilter, fetchData, refreshTrigger])
 
-  // Her 30 saniyede otomatik yenile
+  // Her 5 dakikada otomatik yenile
   useEffect(() => {
     intervalRef.current = setInterval(() => {
       void fetchData(page, statusFilter)
-    }, 30_000)
+    }, 300_000)
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
@@ -403,7 +403,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
       {/* Otomatik yenileme bilgisi */}
       <div className="px-5 py-2 border-t border-gray-700/50 bg-gray-900/30">
         <p className="text-xs text-gray-600">
-          ⏱️ Her 30 saniyede otomatik yenilenir
+          ⏱️ Kuyruk tablosu her 5 dakikada yenilenir (mail gönderimi değil)
         </p>
       </div>
 
