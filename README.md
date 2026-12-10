@@ -1,8 +1,8 @@
-# Orion Team Mail Worker
+# Team Mail Worker
 
-A full-stack email operations dashboard built for **Orion Tech Community** to manage transactional and operational email workflows.
+A full-stack email operations dashboard built for **Turkish Tech Community** to manage transactional and operational email workflows.
 
-Orion Team Mail Worker combines a React-based administration dashboard, an Express API, Supabase/PostgreSQL data storage, a database-backed email queue, reusable HTML templates, and Brevo for email delivery.
+Team Mail Worker combines a React-based administration dashboard, an Express API, Supabase/PostgreSQL data storage, a database-backed email queue, reusable HTML templates, and Brevo for email delivery.
 
 The system is designed to centralize email sending, queue management, template administration, delivery history, logging, and sender configuration in a single application.
 
@@ -10,7 +10,7 @@ The system is designed to centralize email sending, queue management, template a
 
 ## Overview
 
-Orion Team Mail Worker is the email infrastructure used by Orion Tech Community to handle both automated and manually triggered email communication.
+Team Mail Worker is the email infrastructure used by Turkish Tech Community to handle both automated and manually triggered email communication.
 
 Instead of sending every message directly from application features, the system can place emails into a persistent queue and process them through a dedicated worker flow.
 
@@ -157,7 +157,7 @@ During processing, placeholders are replaced using the parameters stored with th
 
 ## System Templates
 
-The application defines a set of system-level template codes used by Orion Tech Community workflows.
+The application defines a set of system-level template codes used by Turkish Tech Community workflows.
 
 Current system templates include:
 
@@ -611,7 +611,7 @@ The project follows a simple full-stack separation:
 # Project Structure
 
 ```text
-OrionTeamMailWorker/
+team-mail-worker/
 │
 ├── src/
 │   ├── components/
@@ -1022,9 +1022,9 @@ Potential improvements for the project include:
 
 ---
 
-# Orion Tech Community
+# Turkish Tech Community
 
-Orion Team Mail Worker is developed as part of the technical infrastructure of **Orion Tech Community**, supporting community operations and automated communication workflows.
+Team Mail Worker is developed as part of the technical infrastructure of **Turkish Tech Community**, supporting community operations and automated communication workflows.
 
 The project focuses on making operational email delivery easier to manage, monitor, and extend while keeping templates and delivery configuration centralized.
 

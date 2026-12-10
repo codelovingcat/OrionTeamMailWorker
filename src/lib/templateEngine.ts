@@ -31,13 +31,40 @@ export function safeBrandUrl(value: string | null | undefined): string | null {
   } catch { return null }
 }
 
-export function brandingFromSettings(map: Record<string,string>): EmailBranding {
+export const DEFAULT_SENDER_NAME = 'Turkish Tech Community'
+export const TTC_LOGO_PATH = '/branding/ttc-logo.jpg'
+// Keep this public HTTPS URL reachable for delivered messages during #33.
+export const TTC_LOGO_URL = 'https://orion-community-mail-bcze.onrender.com'+TTC_LOGO_PATH
+const legacySenderNames = new Set(['orion tech community','orion community','orion team mail worker'])
+// Only retire the identified legacy settings. Arbitrary custom assets, sites and
+// authored email bodies remain unchanged. TTC fallback is the approved asset.
+export function resolveEmailBranding(settings: EmailBranding): EmailBranding {
+  const name = settings.sender_name?.trim() || DEFAULT_SENDER_NAME
+  const logo = safeBrandUrl(settings.sender_logo_url)
+  const website = safeBrandUrl(settings.sender_website)
+  const retiredLogo = logo !== null && (() => {
+    try {
+      const url = new URL(logo)
+      return url.hostname.endsWith('.supabase.co') &&
+        decodeURIComponent(url.pathname) === '/storage/v1/object/public/Orion Tech Community/orion-tech-community-logo/orionlogo.png'
+    } catch { return false }
+  })()
+  const retiredWebsite = website !== null && ['oriontechcommunity.com','www.oriontechcommunity.com'].includes(new URL(website).hostname)
+  const senderName = legacySenderNames.has(name.toLowerCase()) ? DEFAULT_SENDER_NAME : name
   return {
-    sender_name: map.sender_name?.trim() || 'Community',
-    sender_logo_url: safeBrandUrl(map.sender_logo_url),
-    sender_website: safeBrandUrl(map.sender_website),
-    sender_address: map.sender_address || null,
+    sender_name: senderName,
+    sender_logo_url: (retiredLogo ? null : logo) ?? (senderName === DEFAULT_SENDER_NAME ? TTC_LOGO_URL : null),
+    sender_website: retiredWebsite ? null : website,
+    sender_address: settings.sender_address || null,
   }
+}
+export function brandingFromSettings(map: Record<string,string>): EmailBranding {
+  return resolveEmailBranding({
+    sender_name: map.sender_name ?? '',
+    sender_logo_url: map.sender_logo_url ?? null,
+    sender_website: map.sender_website ?? null,
+    sender_address: map.sender_address ?? null,
+  })
 }
 
 export function escapeHtml(value: string): string {
@@ -54,13 +81,17 @@ function unwrapGeneratedLayout(html: string): string {
 }
 
 export function wrapWithEmailLayout(htmlContent: string, settings: EmailBranding): string {
-  const senderName = escapeHtml(settings.sender_name?.trim() || 'Community')
-  const logoUrl = safeBrandUrl(settings.sender_logo_url)
-  const website = safeBrandUrl(settings.sender_website)
-  const address = settings.sender_address
+  const branding = resolveEmailBranding(settings)
+  const senderName = escapeHtml(branding.sender_name)
+  const logoUrl = branding.sender_logo_url
+  const website = branding.sender_website
+  const address = branding.sender_address
   const body = unwrapGeneratedLayout(htmlContent)
+  const ttc = branding.sender_name === DEFAULT_SENDER_NAME
+  const headerColor = ttc ? '#0b192c' : '#1a1a2e'
+  const logoWidth = ttc ? 220 : 160
   const logoHtml = logoUrl
-    ? `<img src="${escapeHtml(logoUrl)}" alt="${senderName}" width="160" style="display:block;width:160px;max-width:100%;height:auto;border:0;margin:0 auto;" />`
+    ? `<img src="${escapeHtml(logoUrl)}" alt="${senderName}" width="${logoWidth}" style="display:block;width:${logoWidth}px;max-width:100%;height:auto;border:0;margin:0 auto;" />`
     : ''
   const websiteHtml = website
     ? `<div style="margin-top:6px;"><a href="${escapeHtml(website)}" target="_blank" rel="noopener noreferrer" style="color:#666666;text-decoration:underline;">${escapeHtml(website)}</a></div>`
@@ -78,7 +109,7 @@ export function wrapWithEmailLayout(htmlContent: string, settings: EmailBranding
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f4;">
     <tr><td align="center" style="padding:16px 8px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;">
-        <tr><td align="center" bgcolor="#1a1a2e" style="background-color:#1a1a2e;padding:24px 16px;color:#ffffff;">
+        <tr><td align="center" bgcolor="${headerColor}" style="background-color:${headerColor};padding:24px 16px;color:#ffffff;${ttc ? 'border-top:3px solid #ef3340;border-bottom:3px solid #16c8ef;' : ''}">
           ${logoHtml}
           <div style="font-family:Arial,sans-serif;font-size:20px;line-height:28px;font-weight:bold;color:#ffffff;margin-top:8px;">${senderName}</div>
         </td></tr>

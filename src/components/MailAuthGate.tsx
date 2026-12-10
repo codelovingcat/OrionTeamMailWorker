@@ -61,7 +61,7 @@ export default function MailAuthGate({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-6">
       <section className="w-full max-w-sm rounded-xl bg-gray-900 p-6 space-y-4">
-        <p className="text-sm text-indigo-300">Turkish Tech Community</p>
+        <img src="/branding/ttc-logo.jpg" alt="TTC" className="w-40 mx-auto rounded-md object-contain"/><p className="text-sm text-indigo-300">Turkish Tech Community</p>
         <h1 className="text-xl font-semibold">E-posta Paneli</h1>
         {!ready ? <p>Oturum kontrol ediliyor…</p> : token ? (
           <><p>{error || 'Yetki kontrol ediliyor…'}</p><button className="underline" onClick={() => void logout()}>Çıkış yap</button></>
