@@ -94,7 +94,7 @@ export function createDashboardRouter(db: SupabaseClient) {
     if (!parsed.success) return invalid(res)
     const { page, limit, status } = parsed.data
     try {
-      let query = db.from('email_queue').select('id,recipient_email,recipient_name,template_code,priority,status,attempt_count,created_at,sent_at,error_message,delivery_claimed_at,next_attempt_at,last_attempt_at,brevo_message_id', { count:'exact' })
+      let query = db.from('email_queue').select('id,recipient_email,recipient_name,template_code,priority,status,attempt_count,created_at,sent_at,error_message,delivery_claimed_at,next_attempt_at,last_attempt_at,brevo_message_id', { count:'exact' }).is('dashboard_hidden_at',null)
       if (status === 'review') query = query.eq('status','pending').not('delivery_claimed_at','is',null).or('error_message.not.is.null,delivery_claimed_at.lte.'+new Date(Date.now()-REVIEW_AFTER_MS).toISOString())
       else if (status !== 'all') query = query.eq('status',status)
       const { data, count, error } = await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*limit,page*limit-1)
