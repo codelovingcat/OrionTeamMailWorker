@@ -126,7 +126,7 @@ app.listen(port, '0.0.0.0', () => {
   if (!configValid()) console.error('[scheduler] invalid configuration; scheduling disabled')
   else if (mode === 'internal') {
     setInterval(() => { void scheduledTick('internal') }, QUEUE_INTERVAL_MS).unref()
-    console.info('[scheduler] internal standby timer (5 minutes); delivery controlled by persisted switch')
+    console.info(`[scheduler] internal standby timer (${QUEUE_INTERVAL_MS/60_000} minutes); delivery controlled by persisted switch`)
   } else console.info('[scheduler]', mode)
 })
 
