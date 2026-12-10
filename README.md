@@ -733,13 +733,13 @@ Make sure the following are installed:
 Clone the repository:
 
 ```bash
-git clone https://github.com/oriontechcommunitydev/OrionTeamMailWorker.git
+git clone https://github.com/oriontechcommunitydev/community-team-mail-worker.git
 ```
 
 Enter the project:
 
 ```bash
-cd OrionTeamMailWorker
+cd community-team-mail-worker
 ```
 
 Install dependencies:
