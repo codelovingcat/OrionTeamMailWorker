@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { brevoStatusText, type BrevoStatus } from '../lib/brevoStatus'
 import { dashboardApi } from '../lib/dashboardApi'
 import SenderLogo from './SenderLogo'
+import { brandingFromSettings } from '../lib/templateEngine'
 import { Settings, Save, Loader2 } from 'lucide-react'
 
 const fields = [
@@ -12,7 +13,7 @@ const fields = [
   ['sender_address','Adres (Footer)','text'],
   ['daily_limit','Günlük mail limiti','number'],
   ['retry_limit','Maksimum deneme sayısı','number'],
-  ['enabled','Mail gönderimi','toggle'],
+  ['enabled','Genel mail gönderimi (manuel ve otomatik)','toggle'],
 ] as const
 
 export default function SettingsPanel() {
@@ -53,6 +54,9 @@ export default function SettingsPanel() {
     finally {setSaving(null)}
   }
   if(loading) return <div className="p-6"><Loader2 className="animate-spin" /></div>
+  const branding=brandingFromSettings(values)
+  const retiredLogo=!!values.sender_logo_url && !branding.sender_logo_url
+  const retiredWebsite=!!values.sender_website && !branding.sender_website
   return <section className="min-w-0 wrap-anywhere bg-gray-800 border border-gray-700 rounded-2xl p-5 space-y-5">
     <h2 className="flex gap-2 items-center font-semibold"><Settings size={18}/> Sistem Ayarları</h2>
     {!canEdit && <p className="text-sm text-gray-400">Ayarlar salt okunur; değişiklik için admin yetkisi gerekir.</p>}
@@ -67,7 +71,9 @@ export default function SettingsPanel() {
         {connection && <p role="status" className={connection === 'connected' ? 'text-emerald-300' : 'text-amber-300'}>{brevoStatusText[connection]}</p>}
       </div>}
     </div>
-    <div className="flex items-center gap-3"><SenderLogo url={values.sender_logo_url} name={values.sender_name || 'Community'}/><span className="text-xs text-gray-400">Gönderici logosu önizleme</span></div>
+    <div className="flex items-center gap-3"><SenderLogo url={branding.sender_logo_url} name={branding.sender_name}/><span className="text-xs text-gray-400">Gönderici logosu önizleme</span></div>
+    {(retiredLogo||retiredWebsite)&&<p role="status" className="text-xs text-amber-300">Eski veya geçersiz marka URL'leri gönderilen maillerde kullanılmaz. Yeni TTC logo ve website adresini bu alanlardan tanımlayın; o zamana kadar metin tabanlı marka görünümü kullanılır.</p>}
+    <p className="text-xs text-gray-400">Otomatik gönderim ayrı olarak Mail Kuyruğu ekranından açılır veya kapatılır. Genel gönderim kapalıysa manuel gönderim de durur.</p>
     {fields.map(([key,label,type])=><div key={key} className="space-y-1">
       <label className="block text-sm">{label}</label>
       {type==='toggle'? <button disabled={!canEdit||!!saving} onClick={()=>void save(key,values[key]==='true'?'false':'true')} className="rounded-lg bg-gray-900 px-4 py-2 disabled:opacity-50">{values[key]==='true'?'Etkin':'Devre dışı'}</button> :

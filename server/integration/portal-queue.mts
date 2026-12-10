@@ -30,6 +30,17 @@ try {
   process.env.SUPABASE_SERVICE_ROLE_KEY = key
   const db = createClient(origin, key, {auth: {persistSession: false, autoRefreshToken: false}})
   const { createQueueWorker } = await import('../lib/queueWorker')
+  const { AUTO_DELIVERY_KEY, readAutomaticDelivery } = await import('../lib/automaticDelivery')
+  assert.equal(await readAutomaticDelivery(db),false)
+  for (const enabled of [true,false]) {
+    const saved=await db.from('email_settings').upsert({setting_key:AUTO_DELIVERY_KEY,setting_value:String(enabled),updated_at:new Date().toISOString()},{onConflict:'setting_key'})
+    assert.ifError(saved.error)
+    assert.equal(await readAutomaticDelivery(db),enabled)
+  }
+  const master=await db.from('email_settings').select('setting_value').eq('setting_key','enabled').single()
+  assert.ifError(master.error)
+  assert.equal(master.data?.setting_value,'true')
+
   const deliveries: string[] = []
   const worker = () => createQueueWorker(async payload => {
     assert.equal(payload.to[0].email, 'admin@example.invalid')
@@ -55,6 +66,33 @@ try {
     assert.ifError(logs.error)
     assert.deepEqual(logs.data?.map(entry => [entry.event_type,entry.event_data.messageId]), [['sent',row.data?.brevo_message_id]])
   }
+  assert.equal(deliveries.length,2)
+  const sentId = result.data![0].id
+  const fixture = await db.from('email_queue').insert([
+    {recipient_email:'cleanup@example.invalid',template_code:'manual_compose',template_params:{subject:'test',html_content:'test'},priority:'low',idempotency_key:'cleanup-pending'},
+    {recipient_email:'cleanup@example.invalid',template_code:'manual_compose',template_params:{subject:'test',html_content:'test'},priority:'low',idempotency_key:'cleanup-claimed',delivery_claim_token:'10000000-0000-4000-8000-000000000010',delivery_claimed_at:new Date().toISOString()},
+  ]).select('id,idempotency_key')
+  assert.ifError(fixture.error)
+  const pendingId=fixture.data!.find(row=>row.idempotency_key==='cleanup-pending')!.id
+  const claimedId=fixture.data!.find(row=>row.idempotency_key==='cleanup-claimed')!.id
+  const cleared=await db.rpc('clear_mail_dashboard',{p_kind:'queue',p_ids:[sentId,pendingId,claimedId]})
+  assert.ifError(cleared.error)
+  assert.deepEqual(cleared.data,{affected:2,cancelled:1,skipped:1})
+  const retained=await db.from('email_queue').select('id,status,idempotency_key,dashboard_hidden_at,delivery_claim_token').in('id',[sentId,pendingId,claimedId])
+  assert.ifError(retained.error)
+  assert.equal(retained.data?.length,3)
+  assert.ok(retained.data?.find(row=>row.id===sentId)?.dashboard_hidden_at)
+  assert.equal(retained.data?.find(row=>row.id===pendingId)?.status,'failed')
+  assert.equal(retained.data?.find(row=>row.id===pendingId)?.idempotency_key,'cleanup-pending')
+  assert.equal(retained.data?.find(row=>row.id===claimedId)?.dashboard_hidden_at,null)
+  assert.ok(retained.data?.find(row=>row.id===claimedId)?.delivery_claim_token)
+  const preservedLogs=await db.from('email_send_logs').select('id').eq('queue_id',sentId)
+  assert.ifError(preservedLogs.error)
+  assert.equal(preservedLogs.data?.length,1)
+  assert.equal((await worker()(pendingId)).sent,0)
+  const repeated=await db.rpc('clear_mail_dashboard',{p_kind:'queue',p_ids:[sentId,pendingId,claimedId]})
+  assert.ifError(repeated.error)
+  assert.deepEqual(repeated.data,{affected:0,cancelled:0,skipped:3})
   assert.equal(deliveries.length,2)
   console.log('Two Task Manager notices delivered once each through real PostgREST and two concurrent workers using a fake provider.')
 } finally {

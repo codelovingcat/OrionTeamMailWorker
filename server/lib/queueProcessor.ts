@@ -78,11 +78,12 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver, checkC
   }
 
   let running = false
-  return async function run(id?: number): Promise<WorkerResult> {
+  return async function run(id?: number, automaticAllowed?: () => Promise<boolean>): Promise<WorkerResult> {
     if (running) return { success: false, sent: 0, failed: 0, skipped: 1, message: 'Queue worker is already running' }
     running = true
     let sent = 0, failed = 0, skipped = 0, uncertain = 0
     try {
+      if (automaticAllowed && !await automaticAllowed()) return { success:true,sent,failed,skipped,message:'Otomatik gönderim kapalı' }
       const settings = await store.settings()
       if (!settings.enabled) return { success: false, sent, failed, skipped, message: 'Mail sistemi devre dışı' }
       if (!Number.isSafeInteger(settings.daily_limit) || settings.daily_limit < 0 || !Number.isSafeInteger(settings.retry_limit) || settings.retry_limit < 1 || !settings.brevo_api_key) {
@@ -101,6 +102,11 @@ export function createQueueProcessor(store: QueueStore, deliver: Deliver, checkC
       let authFailed = false
       for (const [index, item] of items.entries()) {
         if (await store.remainingQuota(settings.daily_limit) <= 0) { skipped++; continue }
+        // Recheck the persisted switch before claiming each new job. An already
+        // claimed/in-flight delivery is settled normally, never abandoned.
+        if (automaticAllowed && !await automaticAllowed()) {
+          return {success:failed===0,sent,failed,skipped:skipped+items.length-index,message:'Otomatik gönderim durduruldu'}
+        }
         const outcome = await process(item, settings, () => { authFailed = true })
         if (outcome === 'sent') sent++
         else if (outcome === 'skipped') skipped++

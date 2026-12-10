@@ -9,6 +9,7 @@ interface LogEntry {
   queue_id: number
   recipient_email: string
   template_code: string
+  template_display_name?: string
   event_type: string
   event_data: Record<string, unknown>
   created_at: string
@@ -122,8 +123,8 @@ export default function LogsPanel() {
               <div className="flex-1 min-w-36 wrap-anywhere">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm text-gray-200 wrap-anywhere">{log.recipient_email}</span>
-                  <span className="font-mono text-xs text-indigo-300 bg-indigo-500/10 px-1.5 py-0.5 rounded">
-                    {log.template_code}
+                  <span className="text-xs font-medium text-indigo-300 bg-indigo-500/10 px-1.5 py-0.5 rounded">
+                    {log.template_display_name || log.template_code.replace(/[_-]+/g, ' ')}
                   </span>
                 </div>
                 {log.event_type === 'failed' && log.event_data['error'] != null && (

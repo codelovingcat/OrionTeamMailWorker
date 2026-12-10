@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { templateDisplayName } from '../lib/templateDisplayName'
 
 import { supabase } from '../lib/supabase'
 import { safeDeliveryReason } from '../lib/deliveryState'
@@ -23,6 +24,7 @@ type QueueDetailResponse = {
   error_message: string | null
   recipient_email: string
   recipient_name: string | null
+  template_display_name: string
   subject: string
   html_content: string
 }
@@ -58,6 +60,7 @@ router.get('/queue/:id/detail', async (req, res) => {
       .from('email_queue')
       .select('*')
       .eq('id', queueId)
+      .is('dashboard_hidden_at', null)
       .maybeSingle()
 
     if (fetchError) { res.status(503).json({success:false,code:'DATABASE_UNAVAILABLE',error:'Kuyruk okunamadı'}); return }
@@ -102,6 +105,7 @@ router.get('/queue/:id/detail', async (req, res) => {
       error_message: safeDeliveryReason(item.error_message),
       recipient_email: item.recipient_email,
       recipient_name: item.recipient_name,
+      template_display_name: templateDisplayName(item.template_code, template.template_name),
       subject: renderedSubject,
       html_content: wrappedHtml,
     }

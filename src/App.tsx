@@ -11,6 +11,7 @@ import MailHistoryTable from './components/MailHistoryTable'
 import QueueTable from './components/QueueTable'
 import TriggerButton from './components/TriggerButton'
 import LastRunInfo from './components/LastRunInfo'
+import AutomaticDeliveryControl from './components/AutomaticDeliveryControl'
 import SettingsPanel from './components/SettingsPanel'
 import TemplatesPanel from './components/TemplatesPanel'
 import LogsPanel from './components/LogsPanel'
@@ -148,6 +149,10 @@ export default function App() {
           <>
             {/* İstatistik Kartları */}
             {statsError ? <div role="alert" className="text-red-400">{statsError}</div> : <StatsCards stats={stats} loading={statsLoading} />}
+
+            <section className="bg-gray-800 border border-gray-700 rounded-2xl px-5 py-4" aria-label="Otomatik gönderim ayarları">
+              <AutomaticDeliveryControl />
+            </section>
 
             {/* Son çalışma bilgisi */}
             <LastRunInfo stats={stats} loading={statsLoading} />

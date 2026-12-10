@@ -121,3 +121,30 @@ test('an SMTP API 401 stops the batch even if the prior account check succeeded'
   assert.equal(result.success,false);assert.equal(result.failed,1);assert.equal(result.skipped,1)
   assert.deepEqual(outcomes,['failed'])
 })
+
+test('paused automatic delivery does not claim; manual queue delivery remains available',async()=>{
+ const {store}=fixture()
+ let sends=0
+ const run=createQueueProcessor(store,async()=>{sends++;return {messageId:'mock'}})
+ assert.equal((await run(undefined,async()=>false)).sent,0)
+ assert.equal(sends,0)
+ assert.equal((await run(1)).sent,1)
+ assert.equal(sends,1)
+})
+test('disabling during a scheduled batch stops new claims after settling the current delivery',async()=>{
+ const {store,outcomes}=fixture()
+ const [job]=await store.candidates(10,3)
+ store.candidates=async()=>[job,{...job,id:2}]
+ let enabled=true,claims=0
+ const claim=store.claim
+ store.claim=async(item,limit)=>{claims++;return claim(item,limit)}
+ const run=createQueueProcessor(store,async()=>{enabled=false;return {messageId:'mock'}})
+ const result=await run(undefined,async()=>enabled)
+ assert.equal(result.sent,1);assert.equal(result.skipped,1);assert.equal(claims,1);assert.deepEqual(outcomes,['sent'])
+})
+test('automatic setting read failure cannot start provider delivery',async()=>{
+ const {store}=fixture();let sends=0
+ const run=createQueueProcessor(store,async()=>{sends++;return {messageId:'mock'}})
+ assert.equal((await run(undefined,async()=>{throw Error('offline')})).success,false)
+ assert.equal(sends,0)
+})
