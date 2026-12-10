@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import type { RecipientSearchResult } from '../../src/lib/types'
 import { deliveryState, safeDeliveryReason, REVIEW_AFTER_MS } from '../lib/deliveryState'
+import { templateDisplayName, templateNamesFor } from '../lib/templateDisplayName'
 import { payloadHash } from '../lib/manualIdempotency'
 
 const publicKeys = ['sender_email', 'sender_name', 'sender_logo_url', 'sender_website', 'sender_address', 'daily_limit', 'retry_limit', 'enabled'] as const
@@ -98,7 +99,8 @@ export function createDashboardRouter(db: SupabaseClient) {
       else if (status !== 'all') query = query.eq('status',status)
       const { data, count, error } = await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*limit,page*limit-1)
       if (error || count === null) return unavailable(res)
-      res.json({ success:true, data:(data ?? []).map(row => ({ ...row, delivery_state:deliveryState(row), error_message:safeDeliveryReason(row.error_message) })), total:count,page,limit })
+      const names = await templateNamesFor(db, (data ?? []).map(row => row.template_code))
+      res.json({ success:true, data:(data ?? []).map(row => ({ ...row, template_display_name:templateDisplayName(row.template_code, names.get(row.template_code)), delivery_state:deliveryState(row), error_message:safeDeliveryReason(row.error_message) })), total:count,page,limit })
     } catch { unavailable(res) }
   })
   router.get('/delivery-review', async (_req,res)=>{
@@ -112,8 +114,9 @@ export function createDashboardRouter(db: SupabaseClient) {
     try {
       const { data,error } = await db.from('email_send_logs').select('id,queue_id,recipient_email,template_code,event_type,event_data,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(50)
       if (error) return unavailable(res)
+      const names = await templateNamesFor(db, (data ?? []).map(row => row.template_code))
       res.json({ success:true, data:(data ?? []).map(({event_data,...row}) => ({
-        ...row, event_data: { ...(row.event_type === 'failed' ? {error:safeDeliveryReason(event_data?.error) ?? safeError(true)} : {}), ...(typeof event_data?.attempt === 'number' ? {attempt:event_data.attempt} : {}) },
+        ...row, template_display_name:templateDisplayName(row.template_code, names.get(row.template_code)), event_data: { ...(row.event_type === 'failed' ? {error:safeDeliveryReason(event_data?.error) ?? safeError(true)} : {}), ...(typeof event_data?.attempt === 'number' ? {attempt:event_data.attempt} : {}) },
       })) })
     } catch { unavailable(res) }
   })
