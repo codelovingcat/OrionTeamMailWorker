@@ -403,7 +403,7 @@ export default function QueueTable({ refreshTrigger, onAttempt }: QueueTableProp
       {/* Otomatik yenileme bilgisi */}
       <div className="px-5 py-2 border-t border-gray-700/50 bg-gray-900/30">
         <p className="text-xs text-gray-600">
-          ⏱️ Her 30 saniyede otomatik yenilenir
+          ⏱️ Kuyruk tablosu her 30 saniyede yenilenir (mail gönderimi değil)
         </p>
       </div>
 
