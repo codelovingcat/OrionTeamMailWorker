@@ -112,10 +112,11 @@ export function createDashboardRouter(db: SupabaseClient) {
   })
   router.get('/logs', async (req, res) => {
     try {
-      const page=Number(req.query.page??1)
+      const rawPage=req.query.page??'1'
+      const page=typeof rawPage==='string'&&/^\d{1,6}$/.test(rawPage)?Number(rawPage):NaN
       if(!Number.isSafeInteger(page)||page<1||page>100000)return res.status(400).json({success:false,error:'Geçersiz sayfa'})
       const { data,error,count } = await db.from('email_send_logs').select('id,queue_id,recipient_email,template_code,event_type,event_data,created_at',{count:'exact'}).is('dashboard_hidden_at',null).order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*50,page*50-1)
-      if (error) return unavailable(res)
+      if (error || count===null) return unavailable(res)
       const names = await templateNamesFor(db, (data ?? []).map(row => row.template_code))
       const queueIds=[...new Set((data??[]).map(row=>row.queue_id).filter(id=>id!=null))]
       const recipients=new Map<number,{recipient_name:string|null;recipient_email:string}>()
