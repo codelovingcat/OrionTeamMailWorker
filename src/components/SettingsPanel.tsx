@@ -12,7 +12,7 @@ const fields = [
   ['sender_address','Adres (Footer)','text'],
   ['daily_limit','Günlük mail limiti','number'],
   ['retry_limit','Maksimum deneme sayısı','number'],
-  ['enabled','Mail gönderimi','toggle'],
+  ['enabled','Genel mail gönderimi (manuel ve otomatik)','toggle'],
 ] as const
 
 export default function SettingsPanel() {
@@ -68,6 +68,7 @@ export default function SettingsPanel() {
       </div>}
     </div>
     <div className="flex items-center gap-3"><SenderLogo url={values.sender_logo_url} name={values.sender_name || 'Community'}/><span className="text-xs text-gray-400">Gönderici logosu önizleme</span></div>
+    <p className="text-xs text-gray-400">Otomatik gönderim ayrı olarak Mail Kuyruğu ekranından açılır veya kapatılır. Genel gönderim kapalıysa manuel gönderim de durur.</p>
     {fields.map(([key,label,type])=><div key={key} className="space-y-1">
       <label className="block text-sm">{label}</label>
       {type==='toggle'? <button disabled={!canEdit||!!saving} onClick={()=>void save(key,values[key]==='true'?'false':'true')} className="rounded-lg bg-gray-900 px-4 py-2 disabled:opacity-50">{values[key]==='true'?'Etkin':'Devre dışı'}</button> :

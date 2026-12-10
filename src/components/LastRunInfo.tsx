@@ -1,7 +1,5 @@
 // Son çalışma zamanı ve günlük istatistik bilgisi
 
-import { useEffect, useState } from 'react'
-import { dashboardApi } from '../lib/dashboardApi'
 import { DashboardStats } from '../lib/types'
 import { Clock, TrendingUp } from 'lucide-react'
 
@@ -22,14 +20,6 @@ function timeAgo(dateStr: string | null): string {
 }
 
 export default function LastRunInfo({ stats, loading }: LastRunInfoProps) {
-  const [mode, setMode] = useState<string | null>(null)
-  useEffect(() => {
-    const request = new AbortController()
-    void dashboardApi<{mode:string}>('/api/scheduler/status',{signal:request.signal})
-      .then(data => { if (!request.signal.aborted) setMode(data.mode) })
-      .catch(() => { if (!request.signal.aborted) setMode(null) })
-    return () => request.abort()
-  }, [])
   if (loading || !stats) {
     return (
       <div className="bg-gray-800 border border-gray-700 rounded-2xl p-4 animate-pulse">
@@ -79,10 +69,6 @@ export default function LastRunInfo({ stats, loading }: LastRunInfoProps) {
           )}
         </div>
 
-        {/* Cron bilgisi */}
-        <div className="text-xs text-gray-400">
-          {mode === 'disabled' ? 'Otomatik gönderim kapalı' : mode === 'internal' || mode === 'external' ? 'Otomatik gönderim etkin' : 'Otomatik gönderim durumu alınamadı'}
-        </div>
       </div>
     </div>
   )

@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react'
+import { dashboardApi } from '../lib/dashboardApi'
+
+type SchedulerStatus={mode:string;interval_seconds:number;enabled:boolean;mail_enabled:boolean;pending:number;old_pending:number;claimed:number;can_edit:boolean;running:boolean;healthy:boolean;last_completed_at:string|null;last_success_at:string|null;last_outcome:string|null}
+export default function AutomaticDeliveryControl(){
+  const [state,setState]=useState<SchedulerStatus|null>(null)
+  const [saving,setSaving]=useState(false)
+  const [confirm,setConfirm]=useState<SchedulerStatus|null>(null)
+  const [error,setError]=useState('')
+  const current=useRef<AbortController|null>(null)
+  async function load(){
+    current.current?.abort()
+    const request=new AbortController();current.current=request
+    try{
+      const data=await dashboardApi<SchedulerStatus>('/api/scheduler/status',{signal:request.signal})
+      if(!request.signal.aborted){setState(data);setError('')}
+      return data
+    }catch(err){
+      if(!request.signal.aborted){setState(null);setError(err instanceof Error?err.message:'Durum alınamadı.')}
+      return null
+    }
+  }
+  useEffect(()=>{
+    void load()
+    const timer=window.setInterval(()=>{void load()},30_000)
+    return ()=>{window.clearInterval(timer);current.current?.abort()}
+  },[])
+  async function change(enabled:boolean,expectedPending?:number){
+    setSaving(true);setError('')
+    try{
+      await dashboardApi('/api/scheduler/status',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled,...(enabled?{expectedPending,confirmBacklog:true}:{})})})
+      setConfirm(null)
+      await load()
+    }catch(err){setConfirm(null);await load();setError(err instanceof Error?err.message:'Ayar kaydedilemedi.')}
+    finally{setSaving(false)}
+  }
+  const label=!state?'Durum alınamadı':!state.enabled?'Kapalı':!state.mail_enabled||state.mode==='disabled'?'Açık · altyapı kapalı':state.running?'Açık · çalışıyor':state.healthy?'Açık':'Açık · çalışma henüz doğrulanmadı'
+  return <div className="flex flex-wrap items-center gap-2 text-xs">
+    <span role="status" className={state?.enabled&&state.mail_enabled&&state.healthy?'text-emerald-300':'text-amber-300'}>Otomatik gönderim: {label}</span>
+    {state?.can_edit && <button type="button" disabled={saving||!!confirm||(!state.enabled&&(!state.mail_enabled||state.mode==='disabled'))} onClick={async()=>{if(state.enabled){await change(false)}else{setSaving(true);try{const latest=await load();if(latest?.can_edit&&!latest.enabled&&latest.mail_enabled&&latest.mode!=='disabled')setConfirm(latest)}finally{setSaving(false)}}}} className="rounded-lg border border-gray-600 px-3 py-1.5 text-white hover:bg-gray-700 disabled:opacity-40">
+      {saving?'Kaydediliyor…':state.enabled?'Otomatik gönderimi kapat':'Otomatik gönderimi aç'}
+    </button>}
+    {state?.enabled&&state.mode==='external'&&!state.healthy&&<span className="text-gray-400">Harici zamanlayıcı tetiklemesi bekleniyor.</span>}
+    {state?.enabled&&state.mode==='internal'&&!state.healthy&&<span className="text-gray-400">5 dakikalık zamanlayıcı kontrolü bekleniyor; sunucu uykuda veya erişilemiyor olabilir.</span>}
+    {state&&!state.mail_enabled&&<span className="text-gray-400">Genel mail gönderimi Ayarlar bölümünden etkinleştirilmelidir.</span>}
+    {state?.last_completed_at&&<span className="text-gray-400">Son otomatik kontrol: {new Date(state.last_completed_at).toLocaleString('tr-TR')}</span>}
+    {error&&<p role="alert" className="text-red-300">{error} <button type="button" className="underline" onClick={()=>void load()}>Yenile</button></p>}
+    {confirm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <section role="dialog" aria-modal="true" aria-label="Otomatik gönderimi aç" className="max-w-md rounded-xl bg-gray-900 border border-gray-700 p-5 space-y-3 text-sm">
+        <h3 className="font-semibold text-white">Otomatik gönderimi aç?</h3>
+        <p>{confirm.pending} bekleyen kayıt (bunların {confirm.old_pending} tanesi 24 saatten eski). Gönderime uygun kayıtlar sonraki kuyruk kontrollerinde otomatik gönderilebilir.</p>
+        <p>{confirm.claimed} işlemde veya incelemede olan kayıt otomatik olarak tekrar gönderilmeyecek.</p>
+        <p className="text-gray-400">Eski kayıtları göndermek istemiyorsanız önce kuyruktan temizleyin. Manuel gönderim ayrı çalışır.</p>
+        <div className="flex gap-2 justify-end">
+          <button type="button" disabled={saving} onClick={()=>setConfirm(null)} className="rounded-lg px-3 py-2 bg-gray-700">İptal</button>
+          <button type="button" disabled={saving} onClick={()=>void change(true,confirm.pending)} className="rounded-lg px-3 py-2 bg-emerald-700 text-white">Onayla ve aç</button>
+        </div>
+      </section>
+    </div>}
+  </div>
+}

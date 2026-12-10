@@ -89,3 +89,7 @@ For review, the logs panel displays a non-secret request reference and per-recip
 
 ## Health and CI (#6)
 See [deployment runbook](../docs/deployment.md). GET /health is liveness; GET /ready checks required schema and server settings read-only, without invoking Brevo. GET /api/scheduler/status is operator-only and reports a process-local scheduled heartbeat, not delivery confirmation. Enable exactly one mode explicitly; external GET requires QUEUE_EXTERNAL_CRON_ENABLED=true and the existing secret. Run npm ci, npm run typecheck, npm run lint, npm test, npm run audit:deps and npm run build before release. Existing live deployment is not changed by this PR.
+
+### Panel-controlled automatic delivery (#36)
+
+Use Mail Kuyruğu → Otomatik gönderimi aç/kapat. Automatic delivery defaults to off and uses an independent persisted switch; manual sending remains subject to the general mail setting. The internal timer stands by every five minutes when external mode is not explicitly configured; no provider delivery occurs while the switch is off. A Free/sleeping host is not an always-on scheduler. See docs/deployment.md for safe rollout and rollback instructions.

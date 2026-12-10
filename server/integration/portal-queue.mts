@@ -30,6 +30,17 @@ try {
   process.env.SUPABASE_SERVICE_ROLE_KEY = key
   const db = createClient(origin, key, {auth: {persistSession: false, autoRefreshToken: false}})
   const { createQueueWorker } = await import('../lib/queueWorker')
+  const { AUTO_DELIVERY_KEY, readAutomaticDelivery } = await import('../lib/automaticDelivery')
+  assert.equal(await readAutomaticDelivery(db),false)
+  for (const enabled of [true,false]) {
+    const saved=await db.from('email_settings').upsert({setting_key:AUTO_DELIVERY_KEY,setting_value:String(enabled),updated_at:new Date().toISOString()},{onConflict:'setting_key'})
+    assert.ifError(saved.error)
+    assert.equal(await readAutomaticDelivery(db),enabled)
+  }
+  const master=await db.from('email_settings').select('setting_value').eq('setting_key','enabled').single()
+  assert.ifError(master.error)
+  assert.equal(master.data?.setting_value,'true')
+
   const deliveries: string[] = []
   const worker = () => createQueueWorker(async payload => {
     assert.equal(payload.to[0].email, 'admin@example.invalid')
